@@ -1,7 +1,7 @@
 "use client";
 
 import { Eye, Pause, Play, RotateCcw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import type { Naming, NoteType } from "@/app/utils/sight-reading";
 import { Slider } from "@/components/ui/slider";
@@ -9,14 +9,22 @@ import { Switch } from "@/components/ui/switch";
 import {
   ACCORDION_HIGH,
   ACCORDION_LOW,
-  KEY_FIFTHS,
-  keyName,
   stepLabel,
   stepOf,
 } from "@/app/utils/sight-reading";
 import { cn } from "@/lib/utils";
 
+import {
+  Field,
+  Kbd,
+  KeySelect,
+  OptionToggle,
+  SELECT_CLASS,
+  SliderRow,
+} from "./controls";
+import { ElapsedTime } from "./elapsed-time";
 import { NoteStrip } from "./note-strip";
+import { useSpaceToggle } from "./use-space-toggle";
 import { useSightReadingSettings } from "./use-sight-reading-settings";
 
 export function SightReading(): React.JSX.Element {
@@ -30,26 +38,7 @@ export function SightReading(): React.JSX.Element {
     setRunning(false);
   }
 
-  useEffect(() => {
-    function onKeyDown(e: KeyboardEvent): void {
-      if (e.code !== "Space") return;
-      // Buttons/inputs handle Space themselves; toggling here too would double-fire.
-      const target = e.target as HTMLElement | null;
-      if (
-        target !== null &&
-        (["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(target.tagName) ||
-          target.isContentEditable ||
-          target.getAttribute("role") === "slider" ||
-          target.getAttribute("role") === "switch")
-      ) {
-        return;
-      }
-      e.preventDefault();
-      setRunning((r) => !r);
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  useSpaceToggle(setRunning);
 
   const rangeSteps = Array.from(
     { length: ACCORDION_HIGH - ACCORDION_LOW + 1 },
@@ -112,6 +101,7 @@ export function SightReading(): React.JSX.Element {
                 >
                   <RotateCcw className="h-4 w-4" />
                 </button>
+                <ElapsedTime key={runId} running={running} />
               </div>
               <div className="flex items-center gap-3">
                 <span className="text-sm font-medium text-muted-foreground">
@@ -163,31 +153,11 @@ export function SightReading(): React.JSX.Element {
 
             <Field label="Key">
               <div className="flex flex-wrap items-center gap-2">
-                <select
-                  aria-label="Key"
-                  value={`${settings.key.fifths}:${settings.key.mode}`}
-                  onChange={(e) => {
-                    const [fifths, mode] = e.target.value.split(":");
-                    update({
-                      key: {
-                        fifths: Number(fifths),
-                        mode: mode === "minor" ? "minor" : "major",
-                      },
-                    });
-                  }}
-                  className={SELECT_CLASS}
-                >
-                  {(["major", "minor"] as const).map((mode) => (
-                    <optgroup key={mode} label={mode === "major" ? "Major" : "Minor"}>
-                      {KEY_FIFTHS.map((fifths) => (
-                        <option key={fifths} value={`${fifths}:${mode}`}>
-                          {keyName({ fifths, mode }, settings.naming)}
-                          {fifths === 0 ? "" : ` (${Math.abs(fifths)}${fifths > 0 ? "♯" : "♭"})`}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
+                <KeySelect
+                  value={settings.key}
+                  naming={settings.naming}
+                  onChange={(key) => update({ key })}
+                />
                 <OptionToggle
                   active={settings.keyMode === "fixed"}
                   onClick={() => update({ keyMode: "fixed" })}
@@ -330,9 +300,6 @@ export function SightReading(): React.JSX.Element {
   );
 }
 
-const SELECT_CLASS =
-  "cursor-pointer rounded-xl border border-border bg-card/80 px-3 py-2 text-sm text-secondary-foreground shadow-sm transition-all focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/20";
-
 const NOTE_TYPES = [
   { type: "single", label: "Single" },
   { type: "third", label: "3rds" },
@@ -348,23 +315,6 @@ const LEAPS = [
   { value: 6, label: "6th" },
   { value: 8, label: "Octave" },
 ];
-
-function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}): React.JSX.Element {
-  return (
-    <div>
-      <h3 className="mb-2.5 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-        {label}
-      </h3>
-      {children}
-    </div>
-  );
-}
 
 function StepSelect({
   label,
@@ -393,75 +343,5 @@ function StepSelect({
         </option>
       ))}
     </select>
-  );
-}
-
-function SliderRow({
-  label,
-  value,
-  min,
-  max,
-  step,
-  display,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  display: string;
-  onChange: (value: number) => void;
-}): React.JSX.Element {
-  return (
-    <div className="flex items-center gap-3">
-      <span className="w-24 shrink-0 text-sm text-muted-foreground">{label}</span>
-      <Slider
-        value={[value]}
-        min={min}
-        max={max}
-        step={step}
-        onValueChange={(v) => onChange(v[0] ?? value)}
-        aria-label={label}
-        className="flex-1"
-      />
-      <span className="min-w-[5rem] text-right font-mono text-xs tabular-nums text-muted-foreground">
-        {display}
-      </span>
-    </div>
-  );
-}
-
-function OptionToggle({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}): React.JSX.Element {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn(
-        "rounded-lg border px-3 py-1.5 text-sm font-semibold transition-all active:scale-95",
-        active
-          ? "border-transparent bg-brand-gradient text-primary-foreground shadow-sm shadow-primary/30"
-          : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Kbd({ children }: { children: React.ReactNode }): React.JSX.Element {
-  return (
-    <kbd className="rounded border border-border bg-muted px-1 py-px font-mono text-[0.65rem] text-foreground">
-      {children}
-    </kbd>
   );
 }

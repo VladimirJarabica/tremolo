@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState } from "react";
 
 import type {
   GeneratorSettings,
   GeneratorState,
   Key,
   Naming,
+  Pitch,
   Rng,
   StripItem,
 } from "@/app/utils/sight-reading";
@@ -46,6 +47,16 @@ interface Placed {
   item: StripItem;
 }
 
+export type NoteMark = "hit" | "wrong" | "missed";
+
+export interface StripHandle {
+  /**
+   * Single-pitch notes within `beats` of the line. `distance` is in beats,
+   * positive while the note is still approaching the line.
+   */
+  notesNear: (beats: number) => { id: number; pitch: Pitch; distance: number }[];
+}
+
 interface Generator {
   state: GeneratorState;
   rng: Rng;
@@ -57,6 +68,10 @@ interface Generator {
  * `<g>` via its transform from a requestAnimationFrame loop, so React only
  * re-renders when notes are added/dropped (≈ once per beat), not every frame.
  * Remount (change `key`) to restart from an empty strip.
+ *
+ * Interactive use (note-hit game): `handleRef` exposes notes near the line,
+ * `onPass` fires once per note when it is `passAfter` beats past the line, and
+ * `marks` colors judged notes (wrong/missed ones reveal their name).
  */
 export function NoteStrip({
   settings,
@@ -64,12 +79,25 @@ export function NoteStrip({
   running,
   showNames,
   naming,
+  showKey = true,
+  marks,
+  handleRef,
+  onPass,
+  passAfter = 0.5,
+  leadIn,
 }: {
   settings: GeneratorSettings;
   tempo: number;
   running: boolean;
   showNames: boolean;
   naming: Naming;
+  showKey?: boolean;
+  marks?: ReadonlyMap<number, NoteMark>;
+  handleRef?: React.Ref<StripHandle>;
+  onPass?: (id: number) => void;
+  passAfter?: number;
+  /** Beats until the first note reaches the line; default: enter from the right edge. */
+  leadIn?: number;
 }): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
   const groupRef = useRef<SVGGElement>(null);
@@ -86,7 +114,30 @@ export function NoteStrip({
     settings,
     tempo,
     settingsChanged: false,
+    lineX: 0,
+    passedId: -1,
   });
+  const onPassRef = useRef(onPass);
+
+  useEffect(() => {
+    onPassRef.current = onPass;
+  }, [onPass]);
+
+  useImperativeHandle(
+    handleRef,
+    () => ({
+      notesNear: (beats) => {
+        const s = sim.current;
+        return s.placed.flatMap((p) => {
+          const pitch = p.item.kind === "notes" ? p.item.pitches[0] : undefined;
+          if (pitch === undefined) return [];
+          const distance = (p.x - (s.offset + s.lineX)) / BEAT;
+          return Math.abs(distance) <= beats ? [{ id: p.id, pitch, distance }] : [];
+        });
+      },
+    }),
+    [],
+  );
 
   const settingsKey = JSON.stringify(settings);
   useEffect(() => {
@@ -113,6 +164,7 @@ export function NoteStrip({
     const s = sim.current;
     const frame = { id: 0, last: null as number | null };
     const lineX = width / 2;
+    s.lineX = lineX;
 
     function tick(ts: number): void {
       const dt = frame.last === null ? 0 : Math.min(ts - frame.last, 100);
@@ -136,7 +188,7 @@ export function NoteStrip({
         gen: truncated.gen,
         settings: s.settings,
         until: s.offset + width + BEAT,
-        startX: width,
+        startX: leadIn === undefined ? width : lineX + (leadIn - 0.5) * BEAT,
       });
       const changed =
         filled.placed.length !== s.placed.length ||
@@ -147,6 +199,15 @@ export function NoteStrip({
 
       groupRef.current?.setAttribute("transform", `translate(${-s.offset} 0)`);
       if (changed) setPlaced(s.placed);
+
+      const passed = s.placed.filter(
+        (p) =>
+          p.item.kind === "notes" &&
+          p.id > s.passedId &&
+          s.offset + lineX - p.x > passAfter * BEAT,
+      );
+      passed.forEach((p) => onPassRef.current?.(p.id));
+      s.passedId = passed.at(-1)?.id ?? s.passedId;
 
       const atLine = s.placed.find(
         (p) => Math.abs(s.offset + lineX - p.x) <= p.w / 2,
@@ -178,23 +239,28 @@ export function NoteStrip({
 
     frame.id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame.id);
-  }, [running, width]);
+  }, [running, width, passAfter, leadIn]);
 
   // Before the first note reaches the line, show the key the strip starts in.
   const shownKey = current.key ?? settings.key;
   const fixedW = 42 + signatureGlyphs(shownKey.fifths).length * SIG_GAP + 8;
-  const height = showNames ? 236 : 172;
+  // Grow downwards for low ranges so ledger-line notes (and names) fit.
+  const lowestY = yOf(Math.min(settings.low, settings.high, 24));
+  const namesY = lowestY + 30;
+  const height = showNames || marks !== undefined ? namesY + 52 : lowestY + 18;
 
   return (
     <div className="rounded-2xl border border-border bg-card">
-      <div className="flex items-center justify-between px-4 pt-3 text-xs text-muted-foreground">
-        <span>
-          Key:{" "}
-          <span className="font-semibold text-foreground">
-            {keyName(shownKey, naming)}
+      {showKey && (
+        <div className="flex items-center justify-between px-4 pt-3 text-xs text-muted-foreground">
+          <span>
+            Key:{" "}
+            <span className="font-semibold text-foreground">
+              {keyName(shownKey, naming)}
+            </span>
           </span>
-        </span>
-      </div>
+        </div>
+      )}
       <div ref={containerRef} className="w-full overflow-hidden">
         {width > 0 && (
           <svg
@@ -232,7 +298,9 @@ export function NoteStrip({
                     x={p.x}
                     item={p.item}
                     active={p.id === current.id}
+                    mark={marks?.get(p.id)}
                     showNames={showNames}
+                    namesY={namesY}
                     naming={naming}
                   />
                 ) : (
@@ -441,19 +509,29 @@ function NotesGlyphs({
   x,
   item,
   active,
+  mark,
   showNames,
+  namesY,
   naming,
 }: {
   x: number;
   item: Extract<StripItem, { kind: "notes" }>;
   active: boolean;
+  mark: NoteMark | undefined;
   showNames: boolean;
+  namesY: number;
   naming: Naming;
 }): React.JSX.Element {
   const steps = item.pitches.map((p) => p.step);
-  const namesY = yOf(24) + 30;
   return (
-    <g className={cn(active && "text-primary")}>
+    <g
+      className={cn(
+        active && "text-primary",
+        mark === "hit" && "text-success",
+        mark === "wrong" && "text-destructive",
+        mark === "missed" && "text-destructive opacity-60",
+      )}
+    >
       {ledgerSteps(Math.min(...steps), Math.max(...steps)).map((step) => (
         <line
           key={step}
@@ -481,7 +559,7 @@ function NotesGlyphs({
           </g>
         );
       })}
-      {showNames &&
+      {(showNames || mark === "wrong" || mark === "missed") &&
         item.pitches.toReversed().map((pitch, i) => (
           <text
             key={pitch.step}
