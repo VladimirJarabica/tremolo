@@ -46,7 +46,7 @@ export async function createSheet(
       .returning(["id", "slug"])
       .executeTakeFirst();
 
-    await deleteCacheKey(sheetBySlugCacheKey(user.id, slug));
+    await deleteCacheKey(sheetBySlugCacheKey(slug));
 
     if (!sheet) {
       return apiError(ApiErrorCode.FAILED_TO_CREATE);
@@ -54,7 +54,7 @@ export async function createSheet(
 
     await deleteCacheKey([
       allSheetsCacheKey(user.id),
-      sheetBySlugCacheKey(user.id, slug),
+      sheetBySlugCacheKey(slug),
     ]);
 
     return apiSuccess({ id: sheet.id, slug: sheet.slug });

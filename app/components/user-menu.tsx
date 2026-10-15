@@ -21,7 +21,6 @@ export function UserMenu({
 }): React.JSX.Element {
   const router = useRouter();
   const [showLogin, setShowLogin] = useState(false);
-  const [showRegister, setShowRegister] = useState(false);
 
   async function handleSignOut(): Promise<void> {
     await signOut();
@@ -31,31 +30,15 @@ export function UserMenu({
   if (!user) {
     return (
       <>
-        <div className="flex gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowLogin(true)}
-            className="text-muted-foreground hover:bg-muted hover:text-secondary-foreground"
-          >
-            Sign In
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => setShowRegister(true)}
-            className="bg-brand-gradient text-primary-foreground shadow-md shadow-primary/30 hover:shadow-lg"
-          >
-            Sign Up
-          </Button>
-        </div>
-        <AuthDialogs
-          showLogin={showLogin}
-          showRegister={showRegister}
-          onClose={() => {
-            setShowLogin(false);
-            setShowRegister(false);
-          }}
-        />
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setShowLogin(true)}
+          className="text-muted-foreground hover:bg-muted hover:text-secondary-foreground"
+        >
+          Sign In
+        </Button>
+        <AuthDialogs showLogin={showLogin} onClose={() => setShowLogin(false)} />
       </>
     );
   }

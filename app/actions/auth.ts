@@ -3,27 +3,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/be/auth/get-user";
 
-export async function signUp(input: {
-  email: string;
-  password: string;
-}): Promise<{ success: boolean; error?: string }> {
-  const supabase = await createClient();
-
-  const { error } = await supabase.auth.signUp({
-    email: input.email,
-    password: input.password,
-    options: {
-      emailRedirectTo: undefined,
-    },
-  });
-
-  if (error) {
-    return { success: false, error: error.message };
-  }
-
-  return { success: true };
-}
-
 export async function signIn(input: {
   email: string;
   password: string;

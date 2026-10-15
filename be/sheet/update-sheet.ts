@@ -76,13 +76,13 @@ export async function updateSheet(
     }
 
     const cacheKeys = [
-      sheetBySlugCacheKey(user.id, currentSheet.slug),
+      sheetBySlugCacheKey(currentSheet.slug),
       allSheetsCacheKey(user.id),
     ];
 
     // Also delete new slug cache in case a 404 was cached there previously
     if (newSlug !== currentSheet.slug) {
-      cacheKeys.push(sheetBySlugCacheKey(user.id, newSlug));
+      cacheKeys.push(sheetBySlugCacheKey(newSlug));
     }
 
     await deleteCacheKey(cacheKeys);

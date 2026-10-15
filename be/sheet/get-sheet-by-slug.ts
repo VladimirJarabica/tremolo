@@ -1,5 +1,4 @@
 import { db } from "@/be/db";
-import { getUserContext } from "@/be/auth/guards";
 import { TIMES_IN_SECONDS } from "@/lib/constants";
 import {
   getSheetBySlugSchema,
@@ -14,10 +13,9 @@ import {
 } from "@/be/response";
 import { cached } from "../db/cache";
 
-// Cache key is user-scoped so a sheet cached for one owner is never handed to
-// another user querying the same slug.
-export const sheetBySlugCacheKey = (userId: string, slug: string) =>
-  `getSheetBySlug:${userId}:${slug}`;
+// Sheets are public by link (read-only; mutations stay owner-guarded), so the
+// cache is shared by everyone who opens the slug.
+export const sheetBySlugCacheKey = (slug: string) => `getSheetBySlug:${slug}`;
 
 export async function getSheetBySlug(input: GetSheetBySlugInput): Promise<
   ApiResponse<{
@@ -35,8 +33,6 @@ export async function getSheetBySlug(input: GetSheetBySlugInput): Promise<
     updatedAt: Date;
   }>
 > {
-  const { user } = await getUserContext();
-
   const parsed = getSheetBySlugSchema.safeParse(input);
   if (!parsed.success) {
     return apiError(ApiErrorCode.INVALID_INPUT, parsed.error);
@@ -61,7 +57,6 @@ export async function getSheetBySlug(input: GetSheetBySlugInput): Promise<
           "updatedAt",
         ])
         .where("slug", "=", parsed.data.slug)
-        .where("userId", "=", user.id)
         .where("deletedAt", "is", null)
         .executeTakeFirst();
 
@@ -73,7 +68,7 @@ export async function getSheetBySlug(input: GetSheetBySlugInput): Promise<
     } catch {
       return apiError(ApiErrorCode.INTERNAL_ERROR);
     }
-  }, sheetBySlugCacheKey(user.id, parsed.data.slug), TIMES_IN_SECONDS.HOUR, (result) => result.success);
+  }, sheetBySlugCacheKey(parsed.data.slug), TIMES_IN_SECONDS.HOUR, (result) => result.success);
 }
 
 export type SheetBySlug = ApiResponseData<typeof getSheetBySlug>;
