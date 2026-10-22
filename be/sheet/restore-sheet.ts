@@ -35,7 +35,7 @@ export async function restoreSheet(
       return apiError(ApiErrorCode.NOT_FOUND);
     }
 
-    await deleteCacheKey(allSheetsCacheKey(user.id));
+    await deleteCacheKey(allSheetsCacheKey());
 
     return apiSuccess({ id: sheet.id });
   } catch {

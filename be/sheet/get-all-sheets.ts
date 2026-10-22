@@ -1,5 +1,4 @@
 import { db } from "@/be/db";
-import { getUserContext } from "@/be/auth/guards";
 import { cached } from "@/be/db/cache";
 import { TIMES_IN_SECONDS } from "@/lib/constants";
 import {
@@ -21,11 +20,11 @@ export type SheetItem = {
   createdAt: Date;
 };
 
-// Cache key is user-scoped: each user's listing is cached independently so one
-// user's sheets can never be served to another.
-export const allSheetsCacheKey = (userId: string) => `getAllSheets:${userId}`;
+// Sheets are public (read-only; mutations stay owner-guarded), so everyone
+// shares one cached listing.
+export const allSheetsCacheKey = () => "getAllSheets";
 
-async function fetchAllSheets(userId: string): Promise<SheetItem[]> {
+async function fetchAllSheets(): Promise<SheetItem[]> {
   const sheets = await db
     .selectFrom("Sheet")
     .select([
@@ -39,7 +38,6 @@ async function fetchAllSheets(userId: string): Promise<SheetItem[]> {
       "createdAt",
     ])
     .where("deletedAt", "is", null)
-    .where("userId", "=", userId)
     .orderBy("createdAt", "desc")
     .execute();
 
@@ -61,10 +59,9 @@ async function fetchAllSheets(userId: string): Promise<SheetItem[]> {
 
 export async function getAllSheets(): Promise<ApiResponse<SheetItem[]>> {
   try {
-    const { user } = await getUserContext();
     const sheets = await cached(
-      () => fetchAllSheets(user.id),
-      allSheetsCacheKey(user.id),
+      fetchAllSheets,
+      allSheetsCacheKey(),
       TIMES_IN_SECONDS.HOUR,
     );
     return apiSuccess(sheets);

@@ -53,7 +53,7 @@ export async function deleteSheet(
     }
 
     await deleteCacheKey([
-      allSheetsCacheKey(user.id),
+      allSheetsCacheKey(),
       sheetBySlugCacheKey(current.slug),
     ]);
 

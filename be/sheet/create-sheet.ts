@@ -53,7 +53,7 @@ export async function createSheet(
     }
 
     await deleteCacheKey([
-      allSheetsCacheKey(user.id),
+      allSheetsCacheKey(),
       sheetBySlugCacheKey(slug),
     ]);
 

@@ -77,7 +77,7 @@ export async function updateSheet(
 
     const cacheKeys = [
       sheetBySlugCacheKey(currentSheet.slug),
-      allSheetsCacheKey(user.id),
+      allSheetsCacheKey(),
     ];
 
     // Also delete new slug cache in case a 404 was cached there previously
