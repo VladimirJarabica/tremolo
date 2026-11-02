@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import abcjs from "abcjs";
 import { splitBars, wrapBars, calculateBarsPerLine } from "./abc-wrap";
 
 describe("splitBars", () => {
@@ -40,6 +41,11 @@ describe("splitBars", () => {
   it("handles :||: with content around it", () => {
     const result = splitBars("CDE|FGA|z6:||:\"F\"AF2 AF2|");
     expect(result).toEqual(["CDE|", "FGA|", "z6:|", "|:\"F\"AF2 AF2|"]);
+  });
+
+  it("preserves the |] final bar line", () => {
+    const result = splitBars("CDE|FGA|]");
+    expect(result).toEqual(["CDE|", "FGA|]"]);
   });
 
   it("handles chords with pipes inside brackets", () => {
@@ -116,19 +122,148 @@ describe("wrapBars", () => {
     expect(result).toContain("V:1 clef=treble");
     expect(result).toContain("V:2 clef=bass");
 
-    // Both voices break at the same bar index (2 bars/line → 3 lines for 5 bars),
-    // and pipes inside chords like [G,B,D] are never mistaken for bar lines.
+    // Both voices break at the same bar index (2 bars/line → 3 systems for 5
+    // bars) and are emitted system by system; pipes inside chords like
+    // [G,B,D] are never mistaken for bar lines.
     expect(result.split("\n")).toEqual([
       "%%score { 1 2 }",
       "V:1 clef=treble",
       "G2B2G2|D4D2|",
-      "G2B2G2|D4,D2|",
-      "G2F2G2|",
       "V:2 clef=bass",
       '"G"G,,2[G,B,D]2[G,B,D]2|D,2[G,B,D]2[G,B,D]2|',
+      "V:1",
+      "G2B2G2|D4,D2|",
+      "V:2",
       "G,,2[G,B,D]2[G,B,D]2|D,2[G,B,D]2[G,B,D]2|",
+      "V:1",
+      "G2F2G2|",
+      "V:2",
       "G,,2[G,B,D]2[G,B,D]2|",
     ]);
+  });
+
+  it("wraps each voice independently when voices switch via inline [V:] fields", () => {
+    const abc = [
+      "%%score {(V1 V2) V3}",
+      "V:V1 clef=treble",
+      "V:V2 clef=treble",
+      "V:V3 clef=bass",
+      "[V:V1] e2|f2|g2|a2|]",
+      "[V:V2] B2|B2|c2|c2|]",
+      "[V:V3] E,2|E,2|A,2|A,2|]",
+    ].join("\n");
+
+    expect(wrapBars(abc, 2).split("\n")).toEqual([
+      "%%score {(V1 V2) V3}",
+      "V:V1 clef=treble",
+      "V:V2 clef=treble",
+      "V:V3 clef=bass",
+      "V:V1",
+      "e2|f2|",
+      "V:V2",
+      "B2|B2|",
+      "V:V3",
+      "E,2|E,2|",
+      "V:V1",
+      "g2|a2|]",
+      "V:V2",
+      "c2|c2|]",
+      "V:V3",
+      "A,2|A,2|]",
+    ]);
+  });
+
+  it("detects multi-voice tunes declared only through inline [V:] fields", () => {
+    const abc = ["[V:1] e2|f2|g2|", "[V:2] E2|F2|G2|"].join("\n");
+
+    expect(wrapBars(abc, 2).split("\n")).toEqual([
+      "V:1",
+      "e2|f2|",
+      "V:2",
+      "E2|F2|",
+      "V:1",
+      "g2|",
+      "V:2",
+      "G2|",
+    ]);
+  });
+
+  describe("mid-tune key and meter changes", () => {
+    const abc = [
+      "X:1",
+      "T:Test",
+      "M:3/4",
+      "K:Em",
+      "L:1/8",
+      "%%score {(V1 V2) V3}",
+      "V:V1 clef=treble",
+      "V:V2 clef=treble",
+      "V:V3 clef=bass",
+      "[V:V1] e6|f6|g6|a6|| [K:Am] e6|f6|| [M:4/4] g8|a8|]",
+      "[V:V2] B6|B6|c6|c6|| [K:Am] B6|B6|| [M:4/4] c8|c8|]",
+      "[V:V3] E,6|E,6|A,6|A,6|| [K:Am] E,6|E,6|| [M:4/4] A,8|A,8|]",
+    ].join("\n");
+
+    function systemsAt(barsPerLine: number) {
+      const [tune] = abcjs.parseOnly(wrapBars(abc, barsPerLine));
+      return tune!.lines.map((line) =>
+        line.staff!.map((staff) => ({
+          sharps: staff.key!.accidentals!.length,
+          bars: staff.voices!.map(
+            (voice) => voice.filter((el) => el.el_type === "bar").length,
+          ),
+        })),
+      );
+    }
+
+    it("switches key at a system start on every staff", () => {
+      expect(systemsAt(4)).toEqual([
+        [
+          { sharps: 1, bars: [4, 4] },
+          { sharps: 1, bars: [4] },
+        ],
+        [
+          { sharps: 0, bars: [4, 4] },
+          { sharps: 0, bars: [4] },
+        ],
+      ]);
+    });
+
+    it("breaks before a key change that would fall mid-line", () => {
+      expect(systemsAt(3).map((staves) => staves[1]!.sharps)).toEqual([
+        1, 1, 0, 0,
+      ]);
+    });
+
+    it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+      "keeps staves aligned and parses at %i bars per line",
+      (barsPerLine) => {
+        for (const staves of systemsAt(barsPerLine)) {
+          const barCounts = staves.flatMap((staff) => staff.bars);
+          expect(new Set(barCounts).size).toBe(1);
+          expect(new Set(staves.map((staff) => staff.sharps)).size).toBe(1);
+        }
+      },
+    );
+  });
+
+  it("keeps the voice order of tunes already written voice by voice per section", () => {
+    const abc = ["[V:1] e2|f2|", "[V:2] E2|F2|", "[V:1] g2|a2|", "[V:2] G2|A2|"];
+
+    expect(wrapBars(abc.join("\n"), 4).split("\n")).toEqual([
+      "V:1",
+      "e2|f2|",
+      "V:2",
+      "E2|F2|",
+      "V:1",
+      "g2|a2|",
+      "V:2",
+      "G2|A2|",
+    ]);
+  });
+
+  it("never strands the closing bar of a |] final bar line", () => {
+    expect(wrapBars("CDE|FGA|]", 2)).toBe("CDE|FGA|]");
   });
 });
 
