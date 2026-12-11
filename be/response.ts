@@ -35,6 +35,3 @@ export function apiError(code: ApiErrorCode, details?: unknown): ApiError {
   return { success: false, error: { code, details } };
 }
 
-export function paginatedApiSuccess<T>(data: T[], total: number): ApiSuccess<{ items: T[]; total: number }> {
-  return { success: true, data: { items: data, total } };
-}

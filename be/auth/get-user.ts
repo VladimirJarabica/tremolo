@@ -67,7 +67,6 @@ const createUserFromAuthUser = async (authId: string, email?: string) => {
   }
 };
 
-// TODO: redis
 export const getCurrentUser = async () => {
   const authUser = await getAuthUser();
 

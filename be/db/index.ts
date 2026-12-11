@@ -11,7 +11,3 @@ export const db = new Kysely<DB>({
     pool: new Pool({ connectionString }),
   }),
 });
-
-export async function closeDb(): Promise<void> {
-  await db.destroy();
-}

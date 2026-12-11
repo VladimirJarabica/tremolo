@@ -5,7 +5,7 @@ import abcjs from "abcjs";
 import { Check, RotateCcw, Volume1, Volume2, VolumeX } from "lucide-react";
 import { useDebouncer } from "@tanstack/react-pacer";
 import { useQueryClient } from "@tanstack/react-query";
-import { SheetDetail } from "@/be/sheet/get-sheet";
+import type { SheetDetail } from "@/be/sheet/get-sheet-by-slug";
 import { Slider } from "@/components/ui/slider";
 import { getAbcNotationFromSheet } from "../utils/abc-notation";
 import { updateListItemTranspose } from "@/app/actions/update-list-item-transpose";

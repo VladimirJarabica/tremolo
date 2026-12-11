@@ -14,7 +14,6 @@ export function useUser() {
   const { data: user } = useQuery({
     queryKey: ["me"],
     queryFn: getUser,
-    staleTime: 5 * 60 * 1000,
   });
 
   return { user };

@@ -1,5 +1,4 @@
 import { db } from "@/be/db";
-import { TIMES_IN_SECONDS } from "@/lib/constants";
 import {
   getSheetBySlugSchema,
   type GetSheetBySlugInput,
@@ -11,12 +10,9 @@ import {
   type ApiResponse,
   type ApiResponseData,
 } from "@/be/response";
-import { cached } from "../db/cache";
 
-// Sheets are public by link (read-only; mutations stay owner-guarded), so the
-// cache is shared by everyone who opens the slug.
-export const sheetBySlugCacheKey = (slug: string) => `getSheetBySlug:${slug}`;
-
+// Sheets are public by design (read-only; mutations stay owner-guarded), so
+// the page render is shared by every visitor and ISR-cached.
 export async function getSheetBySlug(input: GetSheetBySlugInput): Promise<
   ApiResponse<{
     id: string;
@@ -37,36 +33,36 @@ export async function getSheetBySlug(input: GetSheetBySlugInput): Promise<
     return apiError(ApiErrorCode.INVALID_INPUT, parsed.error);
   }
 
-  return await cached(async () => {
-    try {
-      const sheet = await db
-        .selectFrom("Sheet")
-        .select([
-          "id",
-          "slug",
-          "title",
-          "author",
-          "source",
-          "content",
-          "meter",
-          "tempo",
-          "scale",
-          "createdAt",
-          "updatedAt",
-        ])
-        .where("slug", "=", parsed.data.slug)
-        .where("deletedAt", "is", null)
-        .executeTakeFirst();
+  try {
+    const sheet = await db
+      .selectFrom("Sheet")
+      .select([
+        "id",
+        "slug",
+        "title",
+        "author",
+        "source",
+        "content",
+        "meter",
+        "tempo",
+        "scale",
+        "createdAt",
+        "updatedAt",
+      ])
+      .where("slug", "=", parsed.data.slug)
+      .where("deletedAt", "is", null)
+      .executeTakeFirst();
 
-      if (!sheet) {
-        return apiError(ApiErrorCode.NOT_FOUND);
-      }
-
-      return apiSuccess(sheet);
-    } catch {
-      return apiError(ApiErrorCode.INTERNAL_ERROR);
+    if (!sheet) {
+      return apiError(ApiErrorCode.NOT_FOUND);
     }
-  }, sheetBySlugCacheKey(parsed.data.slug), TIMES_IN_SECONDS.HOUR, (result) => result.success);
+
+    return apiSuccess(sheet);
+  } catch {
+    return apiError(ApiErrorCode.INTERNAL_ERROR);
+  }
 }
 
 export type SheetBySlug = ApiResponseData<typeof getSheetBySlug>;
+/** The sheet shape consumed by the notation viewers (no slug — list items carry it separately). */
+export type SheetDetail = Omit<SheetBySlug, "slug">;

@@ -20,7 +20,6 @@ export function useLists() {
       const result = await getLists();
       return result.success ? result.data : [];
     },
-    staleTime: 5 * 60 * 1000,
   });
 
   return { lists };

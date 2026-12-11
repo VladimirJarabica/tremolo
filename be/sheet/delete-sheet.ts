@@ -8,9 +8,6 @@ import {
   type ApiResponse,
   type ApiResponseData,
 } from "@/be/response";
-import { deleteCacheKey } from "@/be/db/cache";
-import { allSheetsCacheKey } from "./get-all-sheets";
-import { sheetBySlugCacheKey } from "./get-sheet-by-slug";
 
 export async function deleteSheet(
   input: DeleteSheetInput,
@@ -51,11 +48,6 @@ export async function deleteSheet(
     if (!sheet) {
       return apiError(ApiErrorCode.NOT_FOUND);
     }
-
-    await deleteCacheKey([
-      allSheetsCacheKey(),
-      sheetBySlugCacheKey(current.slug),
-    ]);
 
     // Return the pre-rename slug so the action can revalidate its ISR path
     // (the next render of the old URL must 404).

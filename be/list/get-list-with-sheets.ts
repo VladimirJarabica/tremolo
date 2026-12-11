@@ -7,7 +7,7 @@ import {
   type ApiResponseData,
 } from "@/be/response";
 import { getListSchema, type GetListInput } from "./validation-schema";
-import { SheetDetail } from "@/be/sheet/get-sheet";
+import type { SheetDetail } from "@/be/sheet/get-sheet-by-slug";
 
 export async function getListWithSheets(input: GetListInput) {
   const parsed = getListSchema.safeParse(input);

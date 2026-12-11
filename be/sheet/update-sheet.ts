@@ -9,9 +9,6 @@ import {
   type ApiResponseData,
 } from "@/be/response";
 import { createSheetSlug } from "./create-sheet-slug";
-import { deleteCacheKey } from "@/be/db/cache";
-import { allSheetsCacheKey } from "./get-all-sheets";
-import { sheetBySlugCacheKey } from "./get-sheet-by-slug";
 
 export async function updateSheet(
   input: UpdateSheetInput,
@@ -74,18 +71,6 @@ export async function updateSheet(
     if (!sheet) {
       return apiError(ApiErrorCode.NOT_FOUND);
     }
-
-    const cacheKeys = [
-      sheetBySlugCacheKey(currentSheet.slug),
-      allSheetsCacheKey(),
-    ];
-
-    // Also delete new slug cache in case a 404 was cached there previously
-    if (newSlug !== currentSheet.slug) {
-      cacheKeys.push(sheetBySlugCacheKey(newSlug));
-    }
-
-    await deleteCacheKey(cacheKeys);
 
     // `previousSlug` lets the action revalidate the old ISR path when the slug
     // regenerates on rename.

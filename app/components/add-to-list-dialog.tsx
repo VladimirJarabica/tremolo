@@ -13,14 +13,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { addSheetToList } from "@/app/actions/add-sheet-to-list";
 import { removeSheetFromList } from "@/app/actions/remove-sheet-from-list";
-import { useInvalidateLists } from "@/app/hooks/use-lists";
-import type { GetListsData } from "@/be/list/get-lists";
+import { useInvalidateLists, useLists } from "@/app/hooks/use-lists";
 
 export function AddToListDialog({
   sheetId,
   sheetSlug,
   sheetTitle,
-  lists,
   open,
   onOpenChange,
   onSuccess,
@@ -28,13 +26,14 @@ export function AddToListDialog({
   sheetId: string;
   sheetSlug: string;
   sheetTitle: string;
-  lists: GetListsData;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess?: () => void;
 }): React.JSX.Element {
   const router = useRouter();
   const invalidateLists = useInvalidateLists();
+  const { lists: userLists } = useLists();
+  const lists = userLists ?? [];
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

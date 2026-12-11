@@ -4,19 +4,15 @@ import { useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Plus, Music2, Ear, Eye, Target } from "lucide-react";
 import type { GetListsData } from "@/be/list/get-lists";
+import { useLists } from "@/app/hooks/use-lists";
+import { useUser } from "@/app/hooks/use-user";
 import { CreateListDialog } from "./list-dialogs";
 import { SidebarListSection } from "./sidebar-list-section";
 import Link from "next/link";
 import { useSidebar } from "./sidebar-provider";
 import { cn } from "@/lib/utils";
 
-export function SheetList({
-  lists,
-  isLoggedIn,
-}: {
-  lists: GetListsData;
-  isLoggedIn: boolean;
-}): React.JSX.Element {
+export function SheetList(): React.JSX.Element {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { setIsOpen } = useSidebar();
@@ -31,6 +27,11 @@ export function SheetList({
     : undefined;
 
   const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const { user } = useUser();
+  const isLoggedIn = user != null;
+  // Per-user lists (undefined while loading).
+  const { lists: userLists } = useLists();
+  const lists: GetListsData = userLists ?? [];
 
   return (
     <div className="flex h-full flex-col">

@@ -8,9 +8,6 @@ import {
   type ApiResponse,
   type ApiResponseData,
 } from "@/be/response";
-import { deleteCacheKey } from "@/be/db/cache";
-import { allSheetsCacheKey } from "./get-all-sheets";
-import { sheetBySlugCacheKey } from "./get-sheet-by-slug";
 import { createSheetSlug } from "./create-sheet-slug";
 
 // Postgres SQLSTATE for unique-constraint violation.
@@ -91,16 +88,6 @@ export async function restoreSheet(
         previousSlug: current.slug,
       });
     });
-
-    if (!result.success) {
-      return result;
-    }
-
-    // Evict caches only after the transaction has committed.
-    await deleteCacheKey([
-      allSheetsCacheKey(),
-      sheetBySlugCacheKey(result.data.slug),
-    ]);
 
     return result;
   } catch {

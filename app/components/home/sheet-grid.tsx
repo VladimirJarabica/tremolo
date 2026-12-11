@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { getAllSheets } from "@/app/actions/get-all-sheets";
 import { useGridFilters } from "@/app/hooks/use-grid-filters";
+import { SHEETS_QUERY_KEY } from "@/app/hooks/use-invalidate-sheets";
 import { formatSheetDate } from "@/app/utils/date";
 import { clampPage } from "@/app/utils/grid-url";
 import type { SheetItem } from "@/be/sheet/get-all-sheets";
@@ -38,7 +39,7 @@ export function SheetGrid({
   // (ISR) page, so the grid paints with the prerendered list and only
   // refetches after mutations invalidate the ["sheets"] key.
   const { data: sheetsResult, isLoading: sheetsLoading } = useQuery({
-    queryKey: ["sheets"],
+    queryKey: SHEETS_QUERY_KEY,
     queryFn: getAllSheets,
     initialData:
       initialSheets.length > 0

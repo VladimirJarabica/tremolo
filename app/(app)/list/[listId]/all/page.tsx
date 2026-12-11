@@ -1,8 +1,10 @@
-import { redirect } from "next/navigation";
 import Link from "next/link";
-import { getListWithSheets } from "@/app/actions/get-list-with-sheets";
-import { MultiAbcViewer } from "@/app/components/multi-abc-viewer";
+import { redirect } from "next/navigation";
+
 import { Button } from "@/components/ui/button";
+import { MultiAbcViewer } from "@/app/components/multi-abc-viewer";
+import { AuthError } from "@/be/auth/auth-error";
+import { getListWithSheets } from "@/be/list/get-list-with-sheets";
 
 export default async function ListAllPage({
   params,
@@ -10,7 +12,18 @@ export default async function ListAllPage({
   params: Promise<{ listId: string }>;
 }): Promise<React.JSX.Element> {
   const { listId } = await params;
-  const result = await getListWithSheets(listId);
+
+  // Anonymous users and missing lists land on the home page (same behavior
+  // as when this went through a server action).
+  let result: Awaited<ReturnType<typeof getListWithSheets>>;
+  try {
+    result = await getListWithSheets({ listId });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      redirect("/");
+    }
+    throw error;
+  }
 
   if (!result.success) {
     redirect("/");

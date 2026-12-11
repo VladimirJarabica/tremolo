@@ -4,7 +4,7 @@ import "abcjs/abcjs-audio.css";
 
 import { BarsPerLineSlider } from "@/app/components/bars-per-line-slider";
 import { calculateBarsPerLine, wrapBars } from "@/app/utils/abc-wrap";
-import { SheetDetail } from "@/be/sheet/get-sheet";
+import type { SheetDetail } from "@/be/sheet/get-sheet-by-slug";
 import abcjs from "abcjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getAbcNotationFromSheet } from "../utils/abc-notation";

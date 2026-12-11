@@ -17,24 +17,6 @@ export async function getUserContext(): Promise<UserContext> {
   return { user };
 }
 
-export async function getSafeUserContext(): Promise<UserContext | null> {
-  try {
-    return await getUserContext();
-  } catch {
-    return null;
-  }
-}
-
-export async function requireUser(id: string) {
-  const userContext = await getUserContext();
-
-  if (userContext.user.id !== id) {
-    throw new AuthError(AuthErrorCode.AUTH_NOT_AUTHORIZED);
-  }
-
-  return userContext;
-}
-
 export async function requireSheetOwnership(sheetId: string) {
   const userContext = await getUserContext();
 

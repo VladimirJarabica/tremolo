@@ -1,11 +1,25 @@
 import Link from "next/link";
 import { format } from "date-fns";
-import { getDeletedSheets } from "@/app/actions/get-deleted-sheets";
+
 import { TrashItemActions } from "@/app/components/trash-item-actions";
+import { AuthError } from "@/be/auth/auth-error";
+import {
+  getDeletedSheets,
+  type GetDeletedSheetsData,
+} from "@/be/sheet/get-deleted-sheets";
 
 export default async function TrashPage(): Promise<React.JSX.Element> {
-  const result = await getDeletedSheets();
-  const sheets = result.success ? result.data : [];
+  // Anonymous visitors see the empty trash (same behavior as when this went
+  // through a server action); other errors propagate.
+  let sheets: GetDeletedSheetsData = [];
+  try {
+    const result = await getDeletedSheets();
+    sheets = result.success ? result.data : [];
+  } catch (error) {
+    if (!(error instanceof AuthError)) {
+      throw error;
+    }
+  }
 
   return (
     <div className="flex h-screen flex-col bg-card">
