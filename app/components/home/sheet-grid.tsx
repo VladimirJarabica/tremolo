@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { format } from "date-fns";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Fuse from "fuse.js";
 import { Search, X } from "lucide-react";
-import { useDebouncedCallback } from "@tanstack/react-pacer";
+import { useDebouncer } from "@tanstack/react-pacer";
 import { useQuery } from "@tanstack/react-query";
 
 import { getAllSheets } from "@/app/actions/get-all-sheets";
-import { useSearchParamsState } from "@/app/hooks/use-search-params-state";
+import { useGridFilters } from "@/app/hooks/use-grid-filters";
+import { formatSheetDate } from "@/app/utils/date";
 import type { SheetItem } from "@/be/sheet/get-all-sheets";
 import { Pagination } from "./pagination";
 
@@ -27,28 +27,33 @@ export function SheetGrid({
   /** Server-rendered public sheet list (ISR); seeds the client query. */
   initialSheets?: SheetItem[];
 }): React.JSX.Element {
-  // Filter state synced to URL
-  const [searchInput, setSearchInput] = useSearchParamsState("search", "");
-  const [search, setSearch] = useState("");
-  const [meter, setMeter] = useSearchParamsState("meter", "");
-  const [tempoRange, setTempoRange] = useSearchParamsState("tempoRange", "");
-  const [scale, setScale] = useSearchParamsState("scale", "");
-  const [orderBy, setOrderBy] = useSearchParamsState<"createdAt" | "title">(
-    "orderBy",
-    "createdAt" as const,
-    {
-      deserialize: (v) => (v === "title" ? "title" : "createdAt"),
-    },
+  // Filter/sort/page state is pure client state mirrored to the URL
+  // (see use-grid-filters.ts) — no useSearchParams, so this component is
+  // fully server-renderable and typing causes no navigation/network.
+  const { filters, setFilter, restoredCount } = useGridFilters();
+  const { search: searchInput, meter, tempoRange, scale, orderBy, page } =
+    filters;
+  const setSearchInput = useCallback(
+    (value: string) => setFilter("search", value),
+    [setFilter],
   );
-  const [page, setPage] = useSearchParamsState<string>("page", "1", {
-    serialize: (v) => (v === "1" ? null : v),
-  });
+  const [search, setSearch] = useState("");
 
-  // Debounced search
-  const debouncedSetSearch = useDebouncedCallback(setSearch, { wait: 500 });
+  // A URL restore (mount or popstate) applies the search value synchronously
+  // so the restored filter shows without the 500 ms debounce delay; typing
+  // keeps the debounce. A pending typed value is cancelled on restore so it
+  // cannot clobber the restored filter afterwards.
+  const appliedRestoreCount = useRef(0);
+  const debouncedSetSearch = useDebouncer(setSearch, { wait: 500 });
   useEffect(() => {
-    debouncedSetSearch(searchInput);
-  }, [searchInput, debouncedSetSearch]);
+    if (restoredCount > appliedRestoreCount.current) {
+      appliedRestoreCount.current = restoredCount;
+      debouncedSetSearch.cancel();
+      setSearch(searchInput);
+      return;
+    }
+    debouncedSetSearch.maybeExecute(searchInput);
+  }, [searchInput, restoredCount, debouncedSetSearch]);
 
   // Fetch data with React Query. `initialData` comes from the server-rendered
   // (ISR) page, so the grid paints with the prerendered list and only
@@ -114,47 +119,33 @@ export function SheetGrid({
     return result;
   }, [sheets, search, meter, tempoRange, scale, orderBy, fuse]);
 
-  // Paginated slice
-  const pageNum = parseInt(page, 10) || 1;
+  // Paginated slice — the page is clamped to 1..maxPage so a stale/invalid
+  // URL value (e.g. ?page=999 or ?page=-3) can never render an empty grid.
+  const maxPage = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
+  const pageNum = Math.min(
+    Math.max(parseInt(page, 10) || 1, 1),
+    maxPage,
+  );
   const paginated = useMemo(
     () =>
       filtered.slice((pageNum - 1) * ITEMS_PER_PAGE, pageNum * ITEMS_PER_PAGE),
     [filtered, pageNum],
   );
 
-  // Reset page when filters change
-  useEffect(() => {
-    if (pageNum !== 1) {
-      setPage("1");
-    }
-  }, [search, meter, tempoRange, scale, orderBy]); // eslint-disable-line react-hooks/exhaustive-deps
+  // useGridFilters resets the page to 1 whenever a filter changes (see
+  // setFilter) — no effect needed here.
 
   const clearFilters = useCallback(() => {
     setSearchInput("");
     setSearch("");
-    setMeter("");
-    setTempoRange("");
-    setScale("");
-    setOrderBy("createdAt");
-    setPage("1");
-  }, [
-    setSearchInput,
-    setMeter,
-    setTempoRange,
-    setScale,
-    setOrderBy,
-    setPage,
-  ]);
+    setFilter("meter", "");
+    setFilter("tempoRange", "");
+    setFilter("scale", "");
+    setFilter("orderBy", "createdAt");
+    setFilter("page", "1");
+  }, [setSearchInput, setFilter]);
 
   const hasFilters = search || meter || tempoRange || scale;
-
-  if (sheetsLoading) {
-    return (
-      <div className="flex h-full items-center justify-center text-muted-foreground">
-        Loading...
-      </div>
-    );
-  }
 
   return (
     <div className="flex h-full flex-col">
@@ -177,7 +168,7 @@ export function SheetGrid({
           <div className="flex rounded-xl border border-border overflow-hidden shadow-sm bg-card/80">
             <button
               type="button"
-              onClick={() => setOrderBy("title")}
+              onClick={() => setFilter("orderBy", "title")}
               className={`px-3 py-2 text-sm font-medium transition-all ${
                 orderBy === "title"
                   ? "bg-brand-gradient text-primary-foreground shadow-sm"
@@ -188,7 +179,7 @@ export function SheetGrid({
             </button>
             <button
               type="button"
-              onClick={() => setOrderBy("createdAt")}
+              onClick={() => setFilter("orderBy", "createdAt")}
               className={`px-3 py-2 text-sm font-medium transition-all ${
                 orderBy === "title"
                   ? "bg-transparent text-muted-foreground hover:bg-muted"
@@ -202,7 +193,7 @@ export function SheetGrid({
           {/* Meter filter */}
           <select
             value={meter}
-            onChange={(e) => setMeter(e.target.value)}
+            onChange={(e) => setFilter("meter", e.target.value)}
             className="rounded-xl border border-border bg-card/80 px-3 py-2 text-sm text-secondary-foreground shadow-sm focus:border-ring focus:ring-2 focus:ring-ring/20 focus:outline-none transition-all cursor-pointer"
           >
             <option value="">All meters</option>
@@ -217,7 +208,7 @@ export function SheetGrid({
           {/* Tempo range filter */}
           <select
             value={tempoRange}
-            onChange={(e) => setTempoRange(e.target.value)}
+            onChange={(e) => setFilter("tempoRange", e.target.value)}
             className="rounded-xl border border-border bg-card/80 px-3 py-2 text-sm text-secondary-foreground shadow-sm focus:border-ring focus:ring-2 focus:ring-ring/20 focus:outline-none transition-all cursor-pointer"
           >
             <option value="">All tempos</option>
@@ -229,7 +220,7 @@ export function SheetGrid({
           {/* Scale filter */}
           <select
             value={scale}
-            onChange={(e) => setScale(e.target.value)}
+            onChange={(e) => setFilter("scale", e.target.value)}
             className="rounded-xl border border-border bg-card/80 px-3 py-2 text-sm text-secondary-foreground shadow-sm focus:border-ring focus:ring-2 focus:ring-ring/20 focus:outline-none transition-all cursor-pointer"
           >
             <option value="">All scales</option>
@@ -294,7 +285,11 @@ export function SheetGrid({
 
       {/* Sheet list */}
       <div className="overflow-auto p-4">
-        {paginated.length === 0 ? (
+        {sheetsLoading ? (
+          <div className="flex h-full items-center justify-center text-muted-foreground">
+            Loading...
+          </div>
+        ) : paginated.length === 0 ? (
           <div className="flex h-full items-center justify-center text-muted-foreground">
             No sheets found
           </div>
@@ -312,7 +307,7 @@ export function SheetGrid({
         currentPage={pageNum}
         total={filtered.length}
         itemsPerPage={ITEMS_PER_PAGE}
-        onPageChange={(p) => setPage(String(p))}
+        onPageChange={(p) => setFilter("page", String(p))}
       />
     </div>
   );
@@ -346,7 +341,7 @@ function SheetListItem({ sheet }: { sheet: SheetItem }): React.JSX.Element {
         </span>
       </div>
       <span className="shrink-0 text-xs text-muted-foreground">
-        {format(sheet.createdAt, "d. MMM yyyy")}
+        {formatSheetDate(sheet.createdAt)}
       </span>
     </Link>
   );

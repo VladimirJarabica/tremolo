@@ -6,7 +6,8 @@ import { SidebarProvider } from "@/app/components/sidebar-provider";
 // Fully static layout: no per-user data is read here (user/lists live in
 // client components via React Query) so every child route can be
 // statically rendered / ISR-cached. The Suspense boundary is required for
-// `useSearchParams()` in client pages (SheetGrid, SheetDetail).
+// `useSearchParams()` in SheetDetail's client tree (the sheet page's
+// `?list=` param); the home grid no longer uses it.
 export default function AppLayout({
   children,
 }: {
