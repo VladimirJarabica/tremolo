@@ -1,6 +1,6 @@
 "use client";
 
-import abcjs from "abcjs";
+import { loadAbcjs } from "@/app/utils/load-abcjs";
 import {
   Check,
   Ear,
@@ -681,12 +681,19 @@ function NotationStaff({
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (ref.current === null) return;
-    ref.current.innerHTML = "";
-    abcjs.renderAbc(ref.current, abc, {
-      responsive: "resize",
-      add_classes: true,
+    // abcjs is ~250 KB — load it lazily when the first staff renders.
+    let cancelled = false;
+    void loadAbcjs().then((lib) => {
+      if (cancelled || ref.current === null) return;
+      ref.current.innerHTML = "";
+      lib.renderAbc(ref.current, abc, {
+        responsive: "resize",
+        add_classes: true,
+      });
     });
+    return () => {
+      cancelled = true;
+    };
   }, [abc]);
 
   return (

@@ -55,8 +55,7 @@ Date: 2026-12-11
 
 ## Deferred
 
-- PPR / `cacheComponents` opt-in (streamed user shell, `'use cache'`).
-- Lazy abcjs on `/trainer` (it eagerly imports abcjs for its note player —
-  pre-existing).
-- `requireListOwnership` guard helper (list BE functions inline
-  `getUserContext` + `userId` filters).
+- PPR / `cacheComponents` opt-in and a `requireListOwnership` guard helper
+  — both assessed as not worth it now. (Lazy abcjs on `/trainer` — the
+  last deferred perf item — was implemented: abcjs loads on first use via
+  `app/utils/load-abcjs.ts`, cutting `/trainer`'s initial JS by ~37%.)
