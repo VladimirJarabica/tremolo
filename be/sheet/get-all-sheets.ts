@@ -1,6 +1,4 @@
 import { db } from "@/be/db";
-import { cached } from "@/be/db/cache";
-import { TIMES_IN_SECONDS } from "@/lib/constants";
 import {
   apiError,
   ApiErrorCode,
@@ -19,10 +17,6 @@ export type SheetItem = {
   scale: string;
   createdAt: Date;
 };
-
-// Sheets are public (read-only; mutations stay owner-guarded), so everyone
-// shares one cached listing.
-export const allSheetsCacheKey = () => "getAllSheets";
 
 async function fetchAllSheets(): Promise<SheetItem[]> {
   const sheets = await db
@@ -59,12 +53,7 @@ async function fetchAllSheets(): Promise<SheetItem[]> {
 
 export async function getAllSheets(): Promise<ApiResponse<SheetItem[]>> {
   try {
-    const sheets = await cached(
-      fetchAllSheets,
-      allSheetsCacheKey(),
-      TIMES_IN_SECONDS.HOUR,
-    );
-    return apiSuccess(sheets);
+    return apiSuccess(await fetchAllSheets());
   } catch {
     return apiError(ApiErrorCode.INTERNAL_ERROR);
   }

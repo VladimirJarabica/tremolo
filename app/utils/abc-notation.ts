@@ -1,5 +1,5 @@
 import type { Meter, Scale } from "@/be/db/enums";
-import { SheetDetail } from "@/be/sheet/get-sheet";
+import type { SheetDetail } from "@/be/sheet/get-sheet-by-slug";
 
 /**
  * abcjs renders header fields (T:/C:/S:) as DOM textContent, but the ABC body

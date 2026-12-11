@@ -15,7 +15,6 @@ export function useIsSheetOwner(sheetId: string): boolean {
     queryKey: ["sheet-owner", sheetId],
     queryFn: () => isSheetOwner(sheetId),
     enabled: sheetId !== "",
-    staleTime: 5 * 60 * 1000,
   });
 
   return data?.success === true && data.data.isOwner;

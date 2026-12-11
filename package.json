@@ -9,7 +9,6 @@
     "start": "next start",
     "lint": "eslint",
     "check:anon-html": "node scripts/check-anon-html.mjs",
-    "check:anon-html:live": "node scripts/check-anon-html-live.mjs",
     "check:colors": "node scripts/check-no-raw-colors.mjs",
     "test": "vitest run",
     "db:generate": "prisma generate --config prisma.config.ts",
@@ -30,7 +29,6 @@
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
     "fuse.js": "^7.1.0",
-    "ioredis": "^5.10.0",
     "kysely": "^0.28.20",
     "lucide-react": "^0.577.0",
     "next": "16.5.1",
@@ -39,7 +37,6 @@
     "radix-ui": "^1.4.3",
     "react": "19.2.3",
     "react-dom": "19.2.3",
-    "superjson": "^2.2.6",
     "tailwind-merge": "^3.5.0",
     "zod": "^4.6.7"
   },

@@ -32,23 +32,11 @@ export const deleteSheetSchema = z.object({
 
 export type DeleteSheetInput = z.infer<typeof deleteSheetSchema>;
 
-export const restoreSheetSchema = z.object({
-  sheetId: z.string().min(1, "Sheet ID is required"),
-});
-
-export type RestoreSheetInput = z.infer<typeof restoreSheetSchema>;
-
 export const isSheetOwnerSchema = z.object({
   sheetId: z.string().min(1, "Sheet ID is required"),
 });
 
 export type IsSheetOwnerInput = z.infer<typeof isSheetOwnerSchema>;
-
-export const getSheetSchema = z.object({
-  sheetId: z.string().min(1, "Sheet ID is required"),
-});
-
-export type GetSheetInput = z.infer<typeof getSheetSchema>;
 
 export const getSheetBySlugSchema = z.object({
   slug: z.string().min(1, "Slug is required"),
@@ -56,21 +44,3 @@ export const getSheetBySlugSchema = z.object({
 
 export type GetSheetBySlugInput = z.infer<typeof getSheetBySlugSchema>;
 
-export const tempoRanges = {
-  slow: { min: 0, max: 80 },
-  medium: { min: 80, max: 140 },
-  fast: { min: 140, max: 999 },
-} as const;
-
-export type TempoRange = keyof typeof tempoRanges;
-
-export const getPublicSheetsSchema = z.object({
-  page: z.number().int().positive().default(1),
-  orderBy: z.enum(["createdAt", "title"]).default("createdAt"),
-  meter: z.enum(Meter).optional(),
-  tempoRange: z.enum(["slow", "medium", "fast"]).optional(),
-  scale: z.enum(Scale).optional(),
-  search: z.string().max(200).optional(),
-});
-
-export type GetPublicSheetsInput = z.infer<typeof getPublicSheetsSchema>;

@@ -9,9 +9,6 @@ import {
   type ApiResponseData,
 } from "@/be/response";
 import { createSheetSlug } from "./create-sheet-slug";
-import { deleteCacheKey } from "@/be/db/cache";
-import { allSheetsCacheKey } from "./get-all-sheets";
-import { sheetBySlugCacheKey } from "./get-sheet-by-slug";
 
 export async function createSheet(
   input: CreateSheetInput,
@@ -50,10 +47,6 @@ export async function createSheet(
       return apiError(ApiErrorCode.FAILED_TO_CREATE);
     }
 
-    await deleteCacheKey([
-      allSheetsCacheKey(),
-      sheetBySlugCacheKey(slug),
-    ]);
 
     return apiSuccess({ id: sheet.id, slug: sheet.slug });
   } catch (error) {

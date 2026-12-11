@@ -27,14 +27,6 @@ export async function signOut(): Promise<{ success: boolean }> {
   return { success: true };
 }
 
-export async function getAuthUser() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  return user;
-}
-
 export async function getUser() {
   const user = await getCurrentUser();
   if (!user) {

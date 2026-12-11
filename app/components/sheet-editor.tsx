@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
 import { updateSheet } from "@/app/actions/update-sheet";
 import { deleteSheet } from "@/app/actions/delete-sheet";
+import { useInvalidateSheets } from "@/app/hooks/use-invalidate-sheets";
 import type { SheetBySlug } from "@/be/sheet/get-sheet-by-slug";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Meter, type Scale as ScaleType } from "@/be/db/enums";
@@ -39,7 +39,7 @@ export function SheetEditor({
   onCancel: () => void;
 }): React.JSX.Element {
   const router = useRouter();
-  const queryClient = useQueryClient();
+  const invalidateSheets = useInvalidateSheets();
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [metadataExpanded, setMetadataExpanded] = useState(true);
@@ -157,7 +157,7 @@ export function SheetEditor({
         setIsEditing(false);
         // Refetch the client-side sheet list (the ISR paths revalidate
         // server-side via the action's revalidatePath).
-        void queryClient.invalidateQueries({ queryKey: ["sheets"] });
+        invalidateSheets();
         const newSlug = result.data.slug;
         if (newSlug !== sheet.slug) {
           router.push(`/sheet/${newSlug}`);
@@ -180,7 +180,7 @@ export function SheetEditor({
     try {
       const result = await deleteSheet({ sheetId: sheet.id });
       if (result.success) {
-        void queryClient.invalidateQueries({ queryKey: ["sheets"] });
+        invalidateSheets();
         router.push("/");
         router.refresh();
       } else {

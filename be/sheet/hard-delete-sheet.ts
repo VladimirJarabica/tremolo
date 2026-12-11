@@ -8,8 +8,6 @@ import {
   type ApiResponse,
   type ApiResponseData,
 } from "@/be/response";
-import { deleteCacheKey } from "@/be/db/cache";
-import { allSheetsCacheKey } from "./get-all-sheets";
 
 export async function hardDeleteSheet(
   input: DeleteSheetInput,
@@ -86,8 +84,6 @@ export async function hardDeleteSheet(
     if (!sheet) {
       return apiError(ApiErrorCode.NOT_FOUND);
     }
-
-    await deleteCacheKey(allSheetsCacheKey());
 
     return apiSuccess({ id: sheet.id, slug: current.slug });
   } catch {

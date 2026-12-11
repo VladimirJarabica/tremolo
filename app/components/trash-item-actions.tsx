@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { hardDeleteSheet } from "@/app/actions/hard-delete-sheet";
 import { restoreSheet } from "@/app/actions/restore-sheet";
 import { useInvalidateLists } from "@/app/hooks/use-lists";
+import { useInvalidateSheets } from "@/app/hooks/use-invalidate-sheets";
 
 /**
  * Restore / hard-delete buttons for the trash page. Hard-delete removes the
@@ -16,6 +17,7 @@ import { useInvalidateLists } from "@/app/hooks/use-lists";
 export function TrashItemActions({ sheetId }: { sheetId: string }): React.JSX.Element {
   const router = useRouter();
   const invalidateLists = useInvalidateLists();
+  const invalidateSheets = useInvalidateSheets();
   const [isPending, setIsPending] = useState<"restore" | "delete" | null>(
     null,
   );
@@ -25,6 +27,8 @@ export function TrashItemActions({ sheetId }: { sheetId: string }): React.JSX.El
     try {
       const result = await restoreSheet({ sheetId });
       if (result.success) {
+        // Restore re-adds the sheet to the public listing (and to its lists).
+        invalidateSheets();
         invalidateLists();
         router.refresh();
       }
@@ -45,6 +49,7 @@ export function TrashItemActions({ sheetId }: { sheetId: string }): React.JSX.El
     try {
       const result = await hardDeleteSheet({ sheetId });
       if (result.success) {
+        invalidateSheets();
         invalidateLists();
         router.refresh();
       }

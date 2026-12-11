@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo } from "react";
 import Fuse from "fuse.js";
 import { Search, X } from "lucide-react";
-import { useDebouncer } from "@tanstack/react-pacer";
 import { useQuery } from "@tanstack/react-query";
 
 import { getAllSheets } from "@/app/actions/get-all-sheets";
 import { useGridFilters } from "@/app/hooks/use-grid-filters";
+import { SHEETS_QUERY_KEY } from "@/app/hooks/use-invalidate-sheets";
 import { formatSheetDate } from "@/app/utils/date";
+import { clampPage } from "@/app/utils/grid-url";
 import type { SheetItem } from "@/be/sheet/get-all-sheets";
 import { Pagination } from "./pagination";
 
@@ -29,37 +30,16 @@ export function SheetGrid({
 }): React.JSX.Element {
   // Filter/sort/page state is pure client state mirrored to the URL
   // (see use-grid-filters.ts) — no useSearchParams, so this component is
-  // fully server-renderable and typing causes no navigation/network.
-  const { filters, setFilter, restoredCount } = useGridFilters();
-  const { search: searchInput, meter, tempoRange, scale, orderBy, page } =
-    filters;
-  const setSearchInput = useCallback(
-    (value: string) => setFilter("search", value),
-    [setFilter],
-  );
-  const [search, setSearch] = useState("");
-
-  // A URL restore (mount or popstate) applies the search value synchronously
-  // so the restored filter shows without the 500 ms debounce delay; typing
-  // keeps the debounce. A pending typed value is cancelled on restore so it
-  // cannot clobber the restored filter afterwards.
-  const appliedRestoreCount = useRef(0);
-  const debouncedSetSearch = useDebouncer(setSearch, { wait: 500 });
-  useEffect(() => {
-    if (restoredCount > appliedRestoreCount.current) {
-      appliedRestoreCount.current = restoredCount;
-      debouncedSetSearch.cancel();
-      setSearch(searchInput);
-      return;
-    }
-    debouncedSetSearch.maybeExecute(searchInput);
-  }, [searchInput, restoredCount, debouncedSetSearch]);
+  // fully server-renderable and typing causes no navigation/network. The
+  // search filters on every keystroke (Fuse is fast at this list size).
+  const { filters, setFilter } = useGridFilters();
+  const { search, meter, tempoRange, scale, orderBy, page } = filters;
 
   // Fetch data with React Query. `initialData` comes from the server-rendered
   // (ISR) page, so the grid paints with the prerendered list and only
   // refetches after mutations invalidate the ["sheets"] key.
   const { data: sheetsResult, isLoading: sheetsLoading } = useQuery({
-    queryKey: ["sheets"],
+    queryKey: SHEETS_QUERY_KEY,
     queryFn: getAllSheets,
     initialData:
       initialSheets.length > 0
@@ -119,13 +99,9 @@ export function SheetGrid({
     return result;
   }, [sheets, search, meter, tempoRange, scale, orderBy, fuse]);
 
-  // Paginated slice — the page is clamped to 1..maxPage so a stale/invalid
-  // URL value (e.g. ?page=999 or ?page=-3) can never render an empty grid.
-  const maxPage = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
-  const pageNum = Math.min(
-    Math.max(parseInt(page, 10) || 1, 1),
-    maxPage,
-  );
+  // Paginated slice — the page is clamped so a stale/invalid URL value
+  // (e.g. ?page=999 or ?page=-3) can never render an empty grid.
+  const pageNum = clampPage(page, Math.ceil(filtered.length / ITEMS_PER_PAGE));
   const paginated = useMemo(
     () =>
       filtered.slice((pageNum - 1) * ITEMS_PER_PAGE, pageNum * ITEMS_PER_PAGE),
@@ -136,14 +112,13 @@ export function SheetGrid({
   // setFilter) — no effect needed here.
 
   const clearFilters = useCallback(() => {
-    setSearchInput("");
-    setSearch("");
+    setFilter("search", "");
     setFilter("meter", "");
     setFilter("tempoRange", "");
     setFilter("scale", "");
     setFilter("orderBy", "createdAt");
     setFilter("page", "1");
-  }, [setSearchInput, setFilter]);
+  }, [setFilter]);
 
   const hasFilters = search || meter || tempoRange || scale;
 
@@ -158,8 +133,8 @@ export function SheetGrid({
             <input
               type="text"
               placeholder="Search by title or author..."
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
+              value={search}
+              onChange={(e) => setFilter("search", e.target.value)}
               className="w-full rounded-xl border border-border bg-card/80 py-2 pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground shadow-sm focus:border-ring focus:ring-2 focus:ring-ring/20 focus:outline-none transition-all"
             />
           </div>

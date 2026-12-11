@@ -8,7 +8,6 @@ import { getSheetBySlug } from "@/be/sheet/get-sheet-by-slug";
 // 24 h window; every sheet mutation revalidates the affected paths
 // immediately (see app/actions/*-sheet.ts).
 export const revalidate = 86400;
-export const dynamicParams = true;
 
 // On-demand ISR only: nothing is prerendered at build (the build must not
 // need a DB). The first request renders a slug and caches it incrementally.

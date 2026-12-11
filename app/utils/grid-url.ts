@@ -8,7 +8,7 @@
 // - Parsing falls back to defaults for missing, URL-encoding-aside invalid,
 //   or unknown values (meter/scale/tempoRange are validated against the
 //   known enums/ranges so an unknown value can never crash the grid's
-//   filters; `page` is sanitized at use — see SheetGrid's clamp).
+//   filters; `page` is clamped at use — see clampPage).
 // - Non-grid params in the URL are preserved untouched.
 
 import { Meter, Scale } from "@/be/db/enums";
@@ -103,12 +103,8 @@ export function gridFiltersToSearch(
   return params.toString();
 }
 
-/** Order-insensitive query-string equality (bare query strings, no "?"). */
-export function searchEquals(a: string, b: string): boolean {
-  if (a === b) {
-    return true;
-  }
-  const entries = (search: string): string =>
-    JSON.stringify([...new URLSearchParams(search).entries()].sort());
-  return entries(a) === entries(b);
+/** Clamp the raw `page` param to 1..maxPage (invalid/NaN/oversized → 1 or the last page). */
+export function clampPage(page: string, maxPage: number): number {
+  const parsed = parseInt(page, 10) || 1;
+  return Math.min(Math.max(parsed, 1), Math.max(1, maxPage));
 }

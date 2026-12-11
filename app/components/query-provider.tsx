@@ -13,7 +13,7 @@ export function QueryProvider({
       new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: 60 * 60 * 1000, // 1 hour
+            staleTime: 5 * 60 * 1000, // 5 minutes
           },
         },
       }),

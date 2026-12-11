@@ -1,6 +1,7 @@
 "use client";
 
-import abcjs from "abcjs";
+import type abcjs from "abcjs";
+import { loadAbcjs } from "@/app/utils/load-abcjs";
 import {
   useCallback,
   useEffect,
@@ -128,6 +129,15 @@ export function useNotePlayer(): {
     };
   }, []);
 
+  // Preload abcjs on mount so it is normally resolved by the first play
+  // click — awaiting a dynamic import between the user gesture and
+  // ac.resume() could otherwise lose the gesture activation (iOS Safari is
+  // strict) and leave the first play silent. The `play` await stays as a
+  // fallback for a slow network.
+  useEffect(() => {
+    void loadAbcjs();
+  }, []);
+
   const clearEndTimer = useCallback(() => {
     if (endTimerRef.current !== null) {
       clearTimeout(endTimerRef.current);
@@ -150,15 +160,17 @@ export function useNotePlayer(): {
 
   const play = useCallback(
     async (abc: string): Promise<void> => {
+      // abcjs is ~250 KB — load it lazily on the first play.
+      const lib = await loadAbcjs();
       const el = renderElRef.current;
-      if (el === null || !abcjs.synth.supportsAudio()) {
+      if (el === null || !lib.synth.supportsAudio()) {
         return;
       }
 
       // Browsers require a user gesture to start audio; resume if suspended.
       // After the first resume, subsequent (auto-advance) plays are allowed.
       try {
-        const ac = abcjs.synth.activeAudioContext();
+        const ac = lib.synth.activeAudioContext();
         if (ac.state !== "running") {
           await ac.resume();
         }
@@ -170,13 +182,13 @@ export function useNotePlayer(): {
 
       // Reuse a single MidiBuffer instance; re-init only when the ABC changes
       // so "play again" of the same note is cheap.
-      const buffer = bufferRef.current ?? new abcjs.synth.CreateSynth();
+      const buffer = bufferRef.current ?? new lib.synth.CreateSynth();
       bufferRef.current = buffer;
 
       try {
         if (abc !== lastAbcRef.current) {
           el.innerHTML = "";
-          const visualObj = abcjs.renderAbc(el, abc, {
+          const visualObj = lib.renderAbc(el, abc, {
             responsive: "resize",
           })[0];
           if (visualObj === undefined) {

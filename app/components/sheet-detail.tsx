@@ -134,7 +134,6 @@ export function SheetDetail({
         sheetId={sheet.id}
         sheetSlug={sheet.slug}
         sheetTitle={sheet.title}
-        lists={lists}
         open={showAddToList}
         onOpenChange={setShowAddToList}
       />

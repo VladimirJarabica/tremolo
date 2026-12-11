@@ -1,46 +1,95 @@
-// Phase 0 guardrail (ISR plan, docs/plans/2026-12-11-isr-performance.md):
-// prerendered HTML must never contain private/user data. Public pages are
-// cached and shared by every visitor — anything user-specific (login state,
+// Anon-HTML tripwire (ISR plan, docs/plans/2026-12-11-isr-performance.md):
+// public pages are ISR/static and shared by every visitor — their HTML must
+// never contain private/user data. Anything user-specific (login state,
 // email, owner ids, list data) must live only in client-side queries.
 //
-// Run: `npm run check:anon-html` AFTER `next build`. Intended for CI.
+// Fetches pages ANONYMOUSLY (no auth cookie — exactly what the CDN caches)
+// from a running server and checks the bodies for user-identifying JSON
+// keys. Covers `/` (prerendered at build) and, with SLUG/SLUGS given, the
+// on-demand ISR sheet pages, which only exist on a running server — so run
+// it post-deploy or against a smoke environment.
 //
-// What it checks: every `.html`/`.rsc` file under `.next/server/app` — the
-// build's prerendered output (static pages, the `/` ISR shell, not-found
-// pages) — for user-identifying JSON keys (see ./lib/anon-html-keys.mjs).
+// Run: BASE_URL=https://your-app SLUGS=tune-1,tune-2 npm run check:anon-html
+//   BASE_URL — server to test (default http://localhost:3000)
+//   SLUG / SLUGS — optional sheet slug(s); SLUGS is comma-separated
 //
-// NOT covered at build time: `/sheet/[slug]` — it is on-demand ISR
-// (generateStaticParams returns [], nothing prerendered) and only exists
-// once a running server renders it. For those pages use
-// `npm run check:anon-html:live` (BASE_URL + optional SLUG) against a
-// running server, post-deploy or in a smoke environment. The sheet page is
-// additionally enforced structurally: the public BE payloads no longer
-// select `userId` (be/sheet/get-sheet*.ts) and its server tree contains no
-// per-user reads.
-import { glob, readFile } from "node:fs/promises";
+// Key matching (as written — escaping cannot hide a hit): raw `"key":` (JSON
+// / RSC flight), `\"key\":` (flight embedded in HTML), `\u0022key\u0022:`
+// (flight unicode escapes). Keys cannot be triggered by sheet *content*
+// (public by design); only an exact-value collision could, which fails
+// loudly — never silently.
 
-import { checkBody } from "./lib/anon-html-keys.mjs";
+const FORBIDDEN_KEYS = [
+  "userId",
+  "authId",
+  "email",
+  "deletedAt",
+  "password",
+  "token",
+  "accessToken",
+  "refreshToken",
+  "supabase",
+];
 
-const files = [];
-for await (const f of glob(".next/server/app/**/*.{html,rsc}")) files.push(f);
+const PATTERNS = FORBIDDEN_KEYS.map((key) => [
+  key,
+  [
+    new RegExp(String.raw`"${key}"\s*:`),
+    new RegExp(String.raw`\\"${key}\\"\s*:`),
+    new RegExp(String.raw`\\u0022${key}\\u0022\s*:`),
+  ],
+]);
 
-if (files.length === 0) {
-  console.error(
-    "check-anon-html: no prerendered output found — run `next build` first.",
-  );
+function checkBody(raw, label) {
+  const violations = [];
+  for (const [key, patterns] of PATTERNS) {
+    if (patterns.some((pattern) => pattern.test(raw))) {
+      violations.push(`${label}: contains forbidden key "${key}"`);
+    }
+  }
+  return violations;
+}
+
+const base = process.env.BASE_URL ?? "http://localhost:3000";
+const slugs = [
+  ...(process.env.SLUG ? [process.env.SLUG] : []),
+  ...(process.env.SLUGS ? process.env.SLUGS.split(",") : []),
+].filter((slug) => slug !== "");
+
+const targets = ["/", ...slugs.map((slug) => `/sheet/${slug}`)];
+if (slugs.length === 0) {
+  console.log("check-anon-html: SLUG/SLUGS not set — only '/' checked.");
+}
+
+let failed = false;
+for (const path of targets) {
+  let res;
+  try {
+    res = await fetch(`${base}${path}`, {
+      headers: { "cache-control": "no-cache" },
+    });
+  } catch (error) {
+    console.error(
+      `GET ${path}: fetch failed — is the server running at ${base}?`,
+      error instanceof Error ? error.message : error,
+    );
+    process.exit(1);
+  }
+  const body = await res.text();
+  const label = `GET ${path} [${res.status}, cache-control: ${
+    res.headers.get("cache-control") ?? "none"
+  }]`;
+  const violations = checkBody(body, label);
+  if (violations.length > 0) {
+    failed = true;
+    for (const v of violations) console.error(v);
+  } else {
+    console.log(`${label}: clean`);
+  }
+}
+
+if (failed) {
+  console.error("check-anon-html: FAILED — private data in page HTML.");
   process.exit(1);
 }
-
-const violations = [];
-for (const file of files) {
-  const raw = await readFile(file, "utf8");
-  violations.push(...checkBody(raw, file));
-}
-
-if (violations.length > 0) {
-  console.error("check-anon-html: FAILED — private data in prerendered HTML:");
-  for (const v of violations) console.error(`  ${v}`);
-  process.exit(1);
-}
-
-console.log(`check-anon-html: OK — ${files.length} prerendered file(s) clean.`);
+console.log("check-anon-html: OK.");
