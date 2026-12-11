@@ -9,6 +9,9 @@ export async function deleteSheet(input: DeleteSheetInput) {
   const result = await handleGuardedApi(() => deleteSheetBE(input));
   if (result.success) {
     revalidatePath("/");
+    // Soft-delete renames the slug — evict the old path so it 404s instead of
+    // serving the cached page for the revalidate window.
+    revalidatePath(`/sheet/${result.data.slug}`);
   }
   return result;
 }

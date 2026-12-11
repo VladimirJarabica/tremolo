@@ -1,6 +1,14 @@
-import { db } from "@/be/db";
+import type { Kysely, Transaction } from "kysely";
 
-export async function createSheetSlug(title: string): Promise<string> {
+import { db } from "@/be/db";
+import type { DB } from "@/be/db/types";
+
+export async function createSheetSlug(
+  title: string,
+  // The global client by default; pass a transaction so slug generation and
+  // the subsequent write run on the same connection.
+  executor: Kysely<DB> | Transaction<DB> = db,
+): Promise<string> {
   const baseSlug =
     title
       .trim()
@@ -12,7 +20,7 @@ export async function createSheetSlug(title: string): Promise<string> {
       .replace(/^-|-$/g, "") || "untitled";
 
   // Find all slugs that start with this base
-  const existingSlugs = await db
+  const existingSlugs = await executor
     .selectFrom("Sheet")
     .where("slug", "like", `${baseSlug}%`)
     .select(["slug"])

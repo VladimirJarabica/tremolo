@@ -9,6 +9,12 @@ export async function updateSheet(input: UpdateSheetInput) {
   const result = await handleGuardedApi(() => updateSheetBE(input));
   if (result.success) {
     revalidatePath("/");
+    // The slug regenerates on title change — evict both ISR paths so the old
+    // URL 404s and the new one renders fresh.
+    revalidatePath(`/sheet/${result.data.previousSlug}`);
+    if (result.data.slug !== result.data.previousSlug) {
+      revalidatePath(`/sheet/${result.data.slug}`);
+    }
   }
   return result;
 }

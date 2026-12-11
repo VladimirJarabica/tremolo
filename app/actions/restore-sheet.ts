@@ -10,6 +10,11 @@ export async function restoreSheet(input: DeleteSheetInput) {
   if (result.success) {
     revalidatePath("/");
     revalidatePath("/trash");
+    // Restore regenerates a clean slug: evict the deleted-period (mangled)
+    // path — it may hold a cached 404 — and generate the restored page under
+    // its new slug.
+    revalidatePath(`/sheet/${result.data.previousSlug}`);
+    revalidatePath(`/sheet/${result.data.slug}`);
   }
   return result;
 }

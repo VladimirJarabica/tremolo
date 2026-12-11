@@ -1,27 +1,26 @@
 import { Suspense } from "react";
-import { getLists } from "@/app/actions/get-lists";
-import { getUser } from "@/app/actions/auth";
+
 import { AppShell } from "@/app/components/app-shell";
 import { SidebarProvider } from "@/app/components/sidebar-provider";
 
-export default async function AppLayout({
+// Fully static layout: no per-user data is read here (user/lists live in
+// client components via React Query) so every child route can be
+// statically rendered / ISR-cached. The Suspense boundary is required for
+// `useSearchParams()` in client pages (SheetGrid, SheetDetail).
+export default function AppLayout({
   children,
 }: {
   children: React.ReactNode;
-}): Promise<React.JSX.Element> {
-  const [listsResult, userData] = await Promise.all([
-    getLists(),
-    getUser(),
-  ]);
-
-  const lists = listsResult.success ? listsResult.data : [];
-  const user = userData ? { email: userData.email ?? "" } : null;
-
+}): React.JSX.Element {
   return (
     <SidebarProvider>
-      <AppShell lists={lists} user={user}>
+      <AppShell>
         <Suspense
-          fallback={<div className="flex h-full items-center justify-center">Loading...</div>}
+          fallback={
+            <div className="flex h-full items-center justify-center">
+              Loading...
+            </div>
+          }
         >
           {children}
         </Suspense>

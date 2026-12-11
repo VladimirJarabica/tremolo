@@ -10,7 +10,7 @@ import Link from "next/link";
 export function Header({
   user,
 }: {
-  user: { email: string } | null;
+  user: { email: string } | null | undefined;
 }): React.JSX.Element {
   const { isOpen, setIsOpen } = useSidebar();
 
@@ -34,7 +34,8 @@ export function Header({
         </Link>
       </div>
       <div className="flex items-center gap-3">
-        {user && <NewSheetButton />}
+        {/* New Sheet only for signed-in users (hidden while `me` resolves). */}
+        {user != null && <NewSheetButton />}
         <ThemeToggle />
         <UserMenu user={user} />
       </div>

@@ -4,6 +4,19 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 export async function updateSession(request: NextRequest) {
+  // Fast path: nothing to refresh when no Supabase auth cookie is present.
+  // Keeps anonymous requests to ISR/static pages off the Supabase client path
+  // (cookie parse + JWT verify happen only for signed-in visitors).
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some(
+      (cookie) =>
+        cookie.name.startsWith("sb-") || cookie.name === "supabase-auth-token",
+    );
+  if (!hasAuthCookie) {
+    return { supabase: null, supabaseResponse: NextResponse.next({ request }), user: null };
+  }
+
   let supabaseResponse = NextResponse.next({ request });
   // With Fluid compute, don't put this client in a global environment
   // variable. Always create a new one on each request.

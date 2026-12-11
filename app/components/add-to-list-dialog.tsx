@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { addSheetToList } from "@/app/actions/add-sheet-to-list";
 import { removeSheetFromList } from "@/app/actions/remove-sheet-from-list";
+import { useInvalidateLists } from "@/app/hooks/use-lists";
 import type { GetListsData } from "@/be/list/get-lists";
 
 export function AddToListDialog({
@@ -33,6 +34,7 @@ export function AddToListDialog({
   onSuccess?: () => void;
 }): React.JSX.Element {
   const router = useRouter();
+  const invalidateLists = useInvalidateLists();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,6 +58,7 @@ export function AddToListDialog({
     if (isCurrentlyMember) {
       const result = await removeSheetFromList({ listId, sheetId });
       if (result.success) {
+        invalidateLists();
         onSuccess?.();
       } else {
         setError("Failed to remove from list");
@@ -68,6 +71,7 @@ export function AddToListDialog({
       });
 
       if (result.success) {
+        invalidateLists();
         onOpenChange(false);
         onSuccess?.();
         router.push(`/sheet/${sheetSlug}?list=${listId}`);

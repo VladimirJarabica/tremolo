@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import abcjs from "abcjs";
 import { Check, RotateCcw, Volume1, Volume2, VolumeX } from "lucide-react";
 import { useDebouncer } from "@tanstack/react-pacer";
+import { useQueryClient } from "@tanstack/react-query";
 import { SheetDetail } from "@/be/sheet/get-sheet";
 import { Slider } from "@/components/ui/slider";
 import { getAbcNotationFromSheet } from "../utils/abc-notation";
@@ -104,6 +105,7 @@ export function AbcViewer({
 }): React.JSX.Element {
   const notationRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLDivElement>(null);
+  const queryClient = useQueryClient();
   const [transpose, setTranspose] = useState(initialTranspose);
   const [showSaved, setShowSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -159,6 +161,9 @@ export function AbcViewer({
         });
 
         if (result.success) {
+          // List-item transpose changed — refresh the client-side lists so
+          // badges/sidebar stay in sync.
+          void queryClient.invalidateQueries({ queryKey: ["lists"] });
           setShowSaved(true);
           setTimeout(() => setShowSaved(false), 1500);
         }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,14 +18,31 @@ import { AuthDialogs } from "./auth-dialogs";
 export function UserMenu({
   user,
 }: {
-  user: { email: string } | null;
+  user: { email: string } | null | undefined;
 }): React.JSX.Element {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [showLogin, setShowLogin] = useState(false);
 
   async function handleSignOut(): Promise<void> {
     await signOut();
+    // The user shell is client-side now — drop the per-user caches instead of
+    // relying on a server re-render.
+    void queryClient.removeQueries({ queryKey: ["me"] });
+    void queryClient.removeQueries({ queryKey: ["lists"] });
+    void queryClient.removeQueries({ queryKey: ["sheet-owner"] });
     router.refresh();
+  }
+
+  // `undefined` = the ["me"] query is still resolving (static shell painted
+  // before the user data arrived). Reserve the avatar's space to avoid shift.
+  if (user === undefined) {
+    return (
+      <div
+        aria-hidden
+        className="h-9 w-9 rounded-full bg-muted animate-pulse"
+      />
+    );
   }
 
   if (!user) {

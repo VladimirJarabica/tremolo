@@ -38,6 +38,12 @@ export const restoreSheetSchema = z.object({
 
 export type RestoreSheetInput = z.infer<typeof restoreSheetSchema>;
 
+export const isSheetOwnerSchema = z.object({
+  sheetId: z.string().min(1, "Sheet ID is required"),
+});
+
+export type IsSheetOwnerInput = z.infer<typeof isSheetOwnerSchema>;
+
 export const getSheetSchema = z.object({
   sheetId: z.string().min(1, "Sheet ID is required"),
 });

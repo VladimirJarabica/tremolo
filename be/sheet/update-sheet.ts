@@ -15,7 +15,7 @@ import { sheetBySlugCacheKey } from "./get-sheet-by-slug";
 
 export async function updateSheet(
   input: UpdateSheetInput,
-): Promise<ApiResponse<{ id: string; slug: string }>> {
+): Promise<ApiResponse<{ id: string; slug: string; previousSlug: string }>> {
   const { user } = await requireSheetOwnership(input.sheetId);
 
   const parsed = updateSheetSchema.safeParse(input);
@@ -87,7 +87,13 @@ export async function updateSheet(
 
     await deleteCacheKey(cacheKeys);
 
-    return apiSuccess({ id: sheet.id, slug: sheet.slug });
+    // `previousSlug` lets the action revalidate the old ISR path when the slug
+    // regenerates on rename.
+    return apiSuccess({
+      id: sheet.id,
+      slug: sheet.slug,
+      previousSlug: currentSheet.slug,
+    });
   } catch {
     return apiError(ApiErrorCode.FAILED_TO_UPDATE);
   }

@@ -4,20 +4,21 @@ import { Suspense } from "react";
 import { cn } from "@/lib/utils";
 import { SheetList } from "./sheet-list";
 import { Header } from "./header";
-import type { GetListsData } from "@/be/list/get-lists";
 
 import { useSidebar } from "./sidebar-provider";
+import { useUser } from "@/app/hooks/use-user";
+import { useLists } from "@/app/hooks/use-lists";
 
 export function AppShell({
-  lists,
-  user,
   children,
 }: {
-  lists: GetListsData;
-  user: { email: string } | null;
   children: React.ReactNode;
 }): React.JSX.Element {
   const { isOpen, setIsOpen } = useSidebar();
+  // Per-user data is fetched client-side so the layout (and every page under
+  // it) stays static/ISR-cacheable. `user`/`lists` are undefined while loading.
+  const { user } = useUser();
+  const { lists } = useLists();
 
   return (
     <div className="flex h-screen flex-col">
@@ -43,7 +44,10 @@ export function AppShell({
         >
           {/* Suspense boundary required for useSearchParams() inside SheetList */}
           <Suspense fallback={null}>
-            <SheetList lists={lists} isLoggedIn={user !== null} />
+            <SheetList
+              lists={lists ?? []}
+              isLoggedIn={user != null}
+            />
           </Suspense>
         </aside>
 

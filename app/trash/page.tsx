@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { format } from "date-fns";
 import { getDeletedSheets } from "@/app/actions/get-deleted-sheets";
-import { restoreSheet } from "@/app/actions/restore-sheet";
-import { hardDeleteSheet } from "@/app/actions/hard-delete-sheet";
+import { TrashItemActions } from "@/app/components/trash-item-actions";
 
 export default async function TrashPage(): Promise<React.JSX.Element> {
   const result = await getDeletedSheets();
@@ -62,8 +61,7 @@ function TrashItem({
         </div>
       </div>
       <div className="flex gap-2">
-        <RestoreButton sheetId={id} />
-        <HardDeleteButton sheetId={id} />
+        <TrashItemActions sheetId={id} />
       </div>
     </li>
   );
@@ -75,40 +73,4 @@ function getPreviewTitle(content: string): string {
     return titleMatch[1].trim();
   }
   return content.split("\n")[0]?.slice(0, 50) ?? "Untitled";
-}
-
-function RestoreButton({ sheetId }: { sheetId: string }): React.JSX.Element {
-  return (
-    <form
-      action={async () => {
-        "use server";
-        await restoreSheet({ sheetId });
-      }}
-    >
-      <button
-        type="submit"
-        className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-      >
-        Restore
-      </button>
-    </form>
-  );
-}
-
-function HardDeleteButton({ sheetId }: { sheetId: string }): React.JSX.Element {
-  return (
-    <form
-      action={async () => {
-        "use server";
-        await hardDeleteSheet({ sheetId });
-      }}
-    >
-      <button
-        type="submit"
-        className="rounded-lg border border-destructive px-3 py-1.5 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
-      >
-        Delete Forever
-      </button>
-    </form>
-  );
 }

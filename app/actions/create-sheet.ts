@@ -9,6 +9,9 @@ export async function createSheet(input: CreateSheetInput) {
   const result = await handleGuardedApi(() => createSheetBE(input));
   if (result.success) {
     revalidatePath("/");
+    // The slug may have a cached ISR 404 from before the sheet existed
+    // (notFound renders are cached too); evict it so the page generates.
+    revalidatePath(`/sheet/${result.data.slug}`);
   }
   return result;
 }

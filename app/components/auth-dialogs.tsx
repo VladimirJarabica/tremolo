@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Dialog,
   DialogContent,
@@ -22,6 +23,7 @@ export function AuthDialogs({
   onClose: () => void;
 }): React.JSX.Element {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +37,11 @@ export function AuthDialogs({
     const result = await signIn({ email, password });
     if (result.success) {
       onClose();
+      // The user shell is client-side now — refetch the per-user caches that
+      // were resolved as anonymous before the sign-in.
+      void queryClient.invalidateQueries({ queryKey: ["me"] });
+      void queryClient.invalidateQueries({ queryKey: ["lists"] });
+      void queryClient.invalidateQueries({ queryKey: ["sheet-owner"] });
       router.refresh();
     } else {
       setError(result.error ?? "Failed to sign in");

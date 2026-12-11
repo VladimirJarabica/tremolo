@@ -21,7 +21,12 @@ const tempoRanges = {
   fast: { min: 140, max: 999 },
 } as const;
 
-export function SheetGrid(): React.JSX.Element {
+export function SheetGrid({
+  initialSheets = [],
+}: {
+  /** Server-rendered public sheet list (ISR); seeds the client query. */
+  initialSheets?: SheetItem[];
+}): React.JSX.Element {
   // Filter state synced to URL
   const [searchInput, setSearchInput] = useSearchParamsState("search", "");
   const [search, setSearch] = useState("");
@@ -45,10 +50,16 @@ export function SheetGrid(): React.JSX.Element {
     debouncedSetSearch(searchInput);
   }, [searchInput, debouncedSetSearch]);
 
-  // Fetch data with React Query
+  // Fetch data with React Query. `initialData` comes from the server-rendered
+  // (ISR) page, so the grid paints with the prerendered list and only
+  // refetches after mutations invalidate the ["sheets"] key.
   const { data: sheetsResult, isLoading: sheetsLoading } = useQuery({
     queryKey: ["sheets"],
     queryFn: getAllSheets,
+    initialData:
+      initialSheets.length > 0
+        ? { success: true as const, data: initialSheets }
+        : undefined,
   });
   const sheets = useMemo(
     () => (sheetsResult?.success ? sheetsResult.data : []),

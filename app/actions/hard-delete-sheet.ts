@@ -10,6 +10,8 @@ export async function hardDeleteSheet(input: DeleteSheetInput) {
   if (result.success) {
     revalidatePath("/");
     revalidatePath("/trash");
+    // Evict any cached render/404 of the (deleted) sheet's path.
+    revalidatePath(`/sheet/${result.data.slug}`);
   }
   return result;
 }

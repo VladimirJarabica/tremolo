@@ -36,5 +36,11 @@ export async function getAuthUser() {
 }
 
 export async function getUser() {
-  return getCurrentUser();
+  const user = await getCurrentUser();
+  if (!user) {
+    return null;
+  }
+  // Project to the minimum the UI needs. The full User row (authId,
+  // deletedAt, timestamps…) must not reach the browser.
+  return { id: user.id, email: user.email };
 }

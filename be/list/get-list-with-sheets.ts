@@ -43,7 +43,6 @@ export async function getListWithSheets(input: GetListInput) {
         "Sheet.tempo",
         "Sheet.scale",
         "Sheet.content",
-        "Sheet.userId",
         "Sheet.createdAt",
         "Sheet.updatedAt",
       ])
@@ -75,7 +74,6 @@ export async function getListWithSheets(input: GetListInput) {
           meter: item.meter,
           tempo: item.tempo,
           scale: item.scale,
-          userId: item.userId,
           createdAt: item.createdAt,
           updatedAt: item.updatedAt,
         } satisfies SheetDetail,

@@ -19,7 +19,6 @@ export async function getSheet(input: GetSheetInput): Promise<
     meter: string;
     tempo: number;
     scale: string;
-    userId: string;
     createdAt: Date;
     updatedAt: Date;
   }>
@@ -43,7 +42,6 @@ export async function getSheet(input: GetSheetInput): Promise<
         "meter",
         "tempo",
         "scale",
-        "userId",
         "createdAt",
         "updatedAt",
       ])

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { createSheet } from "@/app/actions/create-sheet";
 import { Meter, Scale } from "@/be/db/enums";
 
@@ -11,6 +12,7 @@ import { Plus } from "lucide-react";
 
 export function NewSheetButton(): React.JSX.Element {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [isCreating, setIsCreating] = useState(false);
   const { setIsOpen } = useSidebar();
 
@@ -30,8 +32,10 @@ V:2 clef=bass
       });
       if (result.success) {
         setIsOpen(false);
+        // Refetch the client-side sheet list (the ISR home revalidates
+        // server-side via the action's revalidatePath).
+        void queryClient.invalidateQueries({ queryKey: ["sheets"] });
         router.push(`/sheet/${result.data.slug}`);
-        router.refresh();
       } else {
         alert("Failed to create sheet: " + result.error.code);
       }

@@ -28,6 +28,7 @@ import {
   GripVertical,
 } from "lucide-react";
 import type { ListWithItems } from "@/be/list/get-lists";
+import { useInvalidateLists } from "@/app/hooks/use-lists";
 import { reorderListItem } from "@/app/actions/reorder-list-item";
 import { updateListOrder } from "@/app/actions/update-list-order";
 import { EditListDialog } from "./list-dialogs";
@@ -45,6 +46,7 @@ export function SidebarListSection({
   listPageId: string | undefined;
 }): React.JSX.Element {
   const { setIsOpen } = useSidebar();
+  const invalidateLists = useInvalidateLists();
   const [isExpanded, setIsExpanded] = useState(
     currentListId === list.id || listPageId === list.id,
   );
@@ -88,11 +90,13 @@ export function SidebarListSection({
         sheetId,
         direction,
       });
-      if (!result.success) {
+      if (result.success) {
+        invalidateLists();
+      } else {
         setItems(previousItems);
       }
     },
-    [items, list.id],
+    [items, list.id, invalidateLists],
   );
 
   const handleDragEnd = useCallback(
@@ -115,11 +119,13 @@ export function SidebarListSection({
         listId: list.id,
         sheetIdsOrder: newItems.map((i) => i.sheetId),
       });
-      if (!result.success) {
+      if (result.success) {
+        invalidateLists();
+      } else {
         setItems(previousItems);
       }
     },
-    [items, list.id],
+    [items, list.id, invalidateLists],
   );
 
   return (

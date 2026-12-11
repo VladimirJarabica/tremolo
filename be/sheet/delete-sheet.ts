@@ -14,7 +14,7 @@ import { sheetBySlugCacheKey } from "./get-sheet-by-slug";
 
 export async function deleteSheet(
   input: DeleteSheetInput,
-): Promise<ApiResponse<{ id: string }>> {
+): Promise<ApiResponse<{ id: string; slug: string }>> {
   const { user } = await requireSheetOwnership(input.sheetId);
 
   const parsed = deleteSheetSchema.safeParse(input);
@@ -57,7 +57,9 @@ export async function deleteSheet(
       sheetBySlugCacheKey(current.slug),
     ]);
 
-    return apiSuccess({ id: sheet.id });
+    // Return the pre-rename slug so the action can revalidate its ISR path
+    // (the next render of the old URL must 404).
+    return apiSuccess({ id: sheet.id, slug: current.slug });
   } catch {
     return apiError(ApiErrorCode.FAILED_TO_DELETE);
   }

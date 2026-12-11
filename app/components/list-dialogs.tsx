@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { createList } from "@/app/actions/create-list";
 import { updateList } from "@/app/actions/update-list";
 import { deleteList } from "@/app/actions/delete-list";
+import { useInvalidateLists } from "@/app/hooks/use-lists";
 
 export function CreateListDialog({
   open,
@@ -25,6 +26,7 @@ export function CreateListDialog({
   onOpenChange: (open: boolean) => void;
   onSuccess?: () => void;
 }): React.JSX.Element {
+  const invalidateLists = useInvalidateLists();
   const [name, setName] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +38,7 @@ export function CreateListDialog({
 
     const result = await createList({ name });
     if (result.success) {
+      invalidateLists();
       setName("");
       onOpenChange(false);
       onSuccess?.();
@@ -101,6 +104,7 @@ export function EditListDialog({
   onOpenChange: (open: boolean) => void;
   onSuccess?: () => void;
 }): React.JSX.Element {
+  const invalidateLists = useInvalidateLists();
   const [name, setName] = useState(list?.name ?? "");
   const [prevListId, setPrevListId] = useState(list?.id);
   const [isLoading, setIsLoading] = useState(false);
@@ -127,6 +131,7 @@ export function EditListDialog({
 
     const result = await updateList({ listId: list.id, name });
     if (result.success) {
+      invalidateLists();
       onOpenChange(false);
       onSuccess?.();
     } else {
@@ -146,6 +151,7 @@ export function EditListDialog({
 
     const result = await deleteList({ listId: list.id });
     if (result.success) {
+      invalidateLists();
       onOpenChange(false);
       onSuccess?.();
     } else {

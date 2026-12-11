@@ -18,6 +18,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import type { ListWithItems } from "@/be/list/get-lists";
+import { useInvalidateLists } from "@/app/hooks/use-lists";
 import { reorderListItem } from "@/app/actions/reorder-list-item";
 import { updateListOrder } from "@/app/actions/update-list-order";
 import { removeSheetFromList } from "@/app/actions/remove-sheet-from-list";
@@ -30,6 +31,7 @@ export function ListDetail({
 }: {
   initialList: ListWithItems;
 }): React.JSX.Element {
+  const invalidateLists = useInvalidateLists();
   const [items, setItems] = useState(initialList.items);
 
   const sensors = useSensors(
@@ -66,11 +68,13 @@ export function ListDetail({
         sheetId,
         direction,
       });
-      if (!result.success) {
+      if (result.success) {
+        invalidateLists();
+      } else {
         setItems(previousItems);
       }
     },
-    [items, initialList.id],
+    [items, initialList.id, invalidateLists],
   );
 
   const handleDragEnd = useCallback(
@@ -91,11 +95,13 @@ export function ListDetail({
         listId: initialList.id,
         sheetIdsOrder: newItems.map((i) => i.sheetId),
       });
-      if (!result.success) {
+      if (result.success) {
+        invalidateLists();
+      } else {
         setItems(previousItems);
       }
     },
-    [items, initialList.id],
+    [items, initialList.id, invalidateLists],
   );
 
   const handleRemove = useCallback(
@@ -108,11 +114,13 @@ export function ListDetail({
         listId: initialList.id,
         sheetId,
       });
-      if (!result.success) {
+      if (result.success) {
+        invalidateLists();
+      } else {
         setItems(previousItems);
       }
     },
-    [items, initialList.id],
+    [items, initialList.id, invalidateLists],
   );
 
   return (

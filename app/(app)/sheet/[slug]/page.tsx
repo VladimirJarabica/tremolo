@@ -1,8 +1,23 @@
 import { notFound } from "next/navigation";
-import { getSheetBySlug } from "@/app/actions/get-sheet-by-slug";
-import { getLists } from "@/app/actions/get-lists";
-import { getUser } from "@/app/actions/auth";
+import { cache } from "react";
+
 import { SheetDetail } from "@/app/components/sheet-detail";
+import { getSheetBySlug } from "@/be/sheet/get-sheet-by-slug";
+
+// Public sheet content, byte-identical for every visitor → ISR.
+// 24 h window; every sheet mutation revalidates the affected paths
+// immediately (see app/actions/*-sheet.ts).
+export const revalidate = 86400;
+export const dynamicParams = true;
+
+// On-demand ISR only: nothing is prerendered at build (the build must not
+// need a DB). The first request renders a slug and caches it incrementally.
+export function generateStaticParams(): Array<{ slug: string }> {
+  return [];
+}
+
+// Deduplicate the BE read between generateMetadata and the page render.
+const loadSheet = cache(async (slug: string) => getSheetBySlug({ slug }));
 
 export const generateMetadata = async ({
   params,
@@ -10,7 +25,7 @@ export const generateMetadata = async ({
   params: Promise<{ slug: string }>;
 }) => {
   const { slug } = await params;
-  const sheetResult = await getSheetBySlug({ slug });
+  const sheetResult = await loadSheet(slug);
 
   if (!sheetResult.success) {
     return { title: "Sheet not found" };
@@ -31,25 +46,13 @@ export default async function SheetPage({
 }): Promise<React.JSX.Element> {
   const { slug } = await params;
 
-  const [sheetResult, listsResult, user] = await Promise.all([
-    getSheetBySlug({ slug }),
-    getLists(),
-    getUser(),
-  ]);
+  // Public read only — user-specific data (lists, ownership) is fetched
+  // client-side so it never lands in the cached HTML.
+  const sheetResult = await loadSheet(slug);
 
   if (!sheetResult.success) {
     notFound();
   }
 
-  const sheet = sheetResult.data;
-  const lists = listsResult.success ? listsResult.data : [];
-  const currentUserId = user?.id ?? null;
-
-  return (
-    <SheetDetail
-      sheet={sheet}
-      lists={lists}
-      currentUserId={currentUserId}
-    />
-  );
+  return <SheetDetail sheet={sheetResult.data} />;
 }

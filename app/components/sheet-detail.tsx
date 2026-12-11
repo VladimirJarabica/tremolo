@@ -1,30 +1,42 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import type { GetListsData } from "@/be/list/get-lists";
 import type { SheetBySlug } from "@/be/sheet/get-sheet-by-slug";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AbcViewer } from "./abc-viewer";
+import { useIsSheetOwner } from "@/app/hooks/use-is-sheet-owner";
+import { useLists } from "@/app/hooks/use-lists";
 import { AddToListDialog } from "./add-to-list-dialog";
-import { SheetEditor } from "./sheet-editor";
+
+// abcjs (≈488 KB chunk) touches the DOM at import time and is the LCP of this
+// page — load it after the static shell paints instead of blocking hydration.
+const AbcViewer = dynamic(() => import("./abc-viewer").then((m) => m.AbcViewer), {
+  ssr: false,
+  loading: () => <AbcViewerSkeleton />,
+});
+
+// Owner-only code (~380 lines + dialogs): anonymous readers never download it.
+const SheetEditor = dynamic(
+  () => import("./sheet-editor").then((m) => m.SheetEditor),
+  { ssr: false, loading: () => <EditorSkeleton /> },
+);
 
 export function SheetDetail({
-  lists,
-  currentUserId,
-  ...props
+  sheet: sheetProp,
 }: {
   sheet: SheetBySlug;
-  lists: GetListsData;
-  currentUserId: string | null;
 }): React.JSX.Element {
   const searchParams = useSearchParams();
-  const [updateSheet, setUpdatedSheet] = useState(props.sheet);
+  const [updateSheet, setUpdatedSheet] = useState(sheetProp);
   const [isEditing, setIsEditing] = useState(false);
   const [showAddToList, setShowAddToList] = useState(false);
+  // Per-user data arrives client-side; the prerendered shell is fully public.
+  const { lists: userLists } = useLists();
+  const lists: GetListsData = userLists ?? [];
+  const isOwner = useIsSheetOwner(sheetProp.id);
 
-  const sheet = isEditing ? updateSheet : props.sheet;
-
-  const isOwner = currentUserId === props.sheet.userId;
+  const sheet = isEditing ? updateSheet : sheetProp;
 
   // Get list context from URL
   const listId = searchParams.get("list");
@@ -38,9 +50,9 @@ export function SheetDetail({
   // Reset editing state when sheet changes
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setUpdatedSheet(props.sheet);
+    setUpdatedSheet(sheetProp);
     setIsEditing(false);
-  }, [props.sheet.id, props.sheet.slug]);
+  }, [sheetProp.id, sheetProp.slug]);
 
   // Find all lists containing this sheet
   const containingLists = lists
@@ -113,7 +125,7 @@ export function SheetDetail({
             updateScale={(scale) =>
               setUpdatedSheet((prev) => ({ ...prev, scale }))
             }
-            onCancel={() => setUpdatedSheet(props.sheet)}
+            onCancel={() => setUpdatedSheet(sheetProp)}
           />
         ) : null}
       </div>
@@ -177,6 +189,30 @@ export function EmptyState(): React.JSX.Element {
       <div className="text-center">
         <p className="text-lg">Select a sheet or create a new one</p>
       </div>
+    </div>
+  );
+}
+
+/** Placeholder shown while the lazy abcjs chunk loads. */
+function AbcViewerSkeleton(): React.JSX.Element {
+  return (
+    <div className="flex flex-col">
+      <div className="abc-container min-h-0 rounded-2xl border border-border bg-card/90 backdrop-blur-sm p-4 shadow-sm">
+        <div className="h-40 w-full animate-pulse rounded bg-muted" />
+      </div>
+      <div className="mt-4 space-y-3 rounded-2xl border border-border bg-card/80 px-4 py-3 shadow-sm">
+        <div className="h-9 w-full animate-pulse rounded bg-muted" />
+      </div>
+    </div>
+  );
+}
+
+/** Placeholder shown while the lazy owner-only editor chunk loads. */
+function EditorSkeleton(): React.JSX.Element {
+  return (
+    <div className="space-y-3 p-4">
+      <div className="h-10 w-full animate-pulse rounded bg-muted" />
+      <div className="h-24 w-full animate-pulse rounded bg-muted" />
     </div>
   );
 }

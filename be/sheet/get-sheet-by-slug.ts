@@ -28,7 +28,6 @@ export async function getSheetBySlug(input: GetSheetBySlugInput): Promise<
     meter: string;
     tempo: number;
     scale: string;
-    userId: string;
     createdAt: Date;
     updatedAt: Date;
   }>
@@ -52,7 +51,6 @@ export async function getSheetBySlug(input: GetSheetBySlugInput): Promise<
           "meter",
           "tempo",
           "scale",
-          "userId",
           "createdAt",
           "updatedAt",
         ])

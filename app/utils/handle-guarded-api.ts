@@ -7,6 +7,17 @@ export async function handleGuardedApi<T>(
   try {
     return await fn();
   } catch (error) {
+    // Framework control-flow errors (e.g. the DYNAMIC_SERVER_USAGE bailout Next
+    // throws while deciding static vs dynamic rendering) carry a `digest` and
+    // must propagate — swallowing them mislabels route bailouts as internal
+    // errors in the build log.
+    if (
+      error instanceof Error &&
+      typeof (error as Error & { digest?: unknown }).digest === "string"
+    ) {
+      throw error;
+    }
+
     // Let auth failures surface as a distinct code so the client can pick the
     // right UX (redirect to login vs. show "not allowed" vs. generic error).
     if (error instanceof AuthError) {
