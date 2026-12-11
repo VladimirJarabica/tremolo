@@ -73,8 +73,9 @@ imports abcjs for its note player — pre-existing), Phase 7 (PPR).
 Baseline: before this pass `next build` marked **every route ƒ Dynamic**;
 after: `/` and the trainer pages are static/ISR, `/sheet/[slug]` is on-demand
 ISR (`revalidate = 86400`, `generateStaticParams` → `[]`), `/list/*` and
-`/trash` stay dynamic (private). `npm run check:anon-html` (new) guards the
-prerendered output against private-data leaks.
+`/trash` stay dynamic (private). `npm run check:anon-html` (new, runs
+against a live server — see the fourth pass) guards page HTML against
+private-data leaks.
 
 Third pass (independent review fixes): hard-delete now removes `ListItem`
 rows and prunes `List.sheetIdsOrder` in the same transaction (FK is ON DELETE
@@ -82,6 +83,21 @@ RESTRICT — the delete previously failed silently); restore regenerates a
 clean slug and revalidates old + new paths; `getUser` projects to
 `{ id, email }`; the tripwire covers more keys with explicit escape-pattern
 matching plus a live post-deploy variant (`check:anon-html:live`).
+
+Fourth pass (home search, then simplicity review): the home grid's filters
+are pure client state (`useGridFilters` + `app/utils/grid-url.ts`) — no
+`useSearchParams` (no CSR bailout; the grid is in the prerendered `/` HTML),
+URL mirrored via direct `history.replaceState`. Simplified after the
+simplicity review: no debounce/popstate/restore machinery (one seeded state;
+search filters on every keystroke with Fuse; Next's router handles
+back/forward via remount), the mock-based BE tests were deleted
+(user-approved), the tripwire was consolidated into a single
+live-server script (`check:anon-html`, BASE_URL + SLUG/SLUGS),
+`dynamicParams` dropped from the sheet page (default), and the
+`handleGuardedApi` digest re-throw stays — removing it re-logs `/trash`'s
+normal bailout as an internal error (verified). Dates render via a fixed
+`Europe/Bratislava` `Intl.DateTimeFormat` (`app/utils/date.ts`) so ISR HTML
+and client hydration agree; date-fns@4.1.0 ignores its `timeZone` option.
 
 Deferred (from the independent review):
 

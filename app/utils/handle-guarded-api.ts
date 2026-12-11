@@ -10,7 +10,8 @@ export async function handleGuardedApi<T>(
     // Framework control-flow errors (e.g. the DYNAMIC_SERVER_USAGE bailout Next
     // throws while deciding static vs dynamic rendering) carry a `digest` and
     // must propagate — swallowing them mislabels route bailouts as internal
-    // errors in the build log.
+    // errors in the build log (verified: removing this re-logs
+    // "handleGuardedApi internal error: Dynamic server usage …" for /trash).
     if (
       error instanceof Error &&
       typeof (error as Error & { digest?: unknown }).digest === "string"
